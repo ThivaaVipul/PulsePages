@@ -83,6 +83,18 @@ void main() {
         .collection(today)
         .doc('journal');
 
+    step("can't read someone else's journal");
+    await expectLater(
+      FirebaseFirestore.instance.doc('journals/other/$today/journal').get(),
+      throwsA(
+        isA<FirebaseException>().having(
+          (e) => e.code,
+          'code',
+          'permission-denied',
+        ),
+      ),
+    );
+
     step('create an event with a photo');
     services.aiReply = 'Fresh crab by the sea.';
     await tap(tester, find.text('Add an Event'));
