@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:pulsepages/services/cloudinary_service.dart';
+import 'package:pulsepages/services/backend_service.dart';
 
 class JournalService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -12,7 +12,7 @@ class JournalService {
 
     for (var image in images) {
       try {
-        String url = await CloudinaryService.uploadImage(image);
+        String url = await BackendService.uploadImage(image);
         imageUrls.add(url);
       } catch (e) {
         throw Exception('Failed to upload image: $e');

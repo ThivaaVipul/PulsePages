@@ -1,18 +1,7 @@
 #!/usr/bin/env bash
-# Writes fake versions of the gitignored config files, so the app can be built
-# and tested without any real keys.
+# Writes a fake version of the gitignored Firebase config, so the app can be built
+# and tested without the real one.
 set -euo pipefail
-
-mkdir -p lib/constants
-cat > lib/constants/constants.dart <<'DART'
-class Constants {
-  static const String cloudinaryCloudName = 'placeholder';
-  static const String cloudinaryUploadPreset = 'placeholder';
-  static const String cloudinaryApiKey = 'placeholder';
-  static const String cloudinaryApiSecret = 'placeholder';
-  static const String chatApiKey = 'placeholder';
-}
-DART
 
 cat > android/app/google-services.json <<'JSON'
 {
