@@ -344,6 +344,12 @@ Finder inDialog(String text) =>
 
 Future<void> openEvent(WidgetTester tester, DocumentReference event) async {
   final data = (await event.get()).data() as Map<String, dynamic>;
+  // Otherwise the next step can find a button on the page that is closing.
+  await waitUntil(
+    tester,
+    () async => find.byType(EditEventPage).evaluate().isEmpty,
+    what: 'the last event to close',
+  );
   final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
   navigator.push(
     MaterialPageRoute(
