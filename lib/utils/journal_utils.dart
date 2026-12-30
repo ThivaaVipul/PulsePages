@@ -51,3 +51,18 @@ DateTime dateForMonth(DateTime selected, int month, DateTime now) {
     selected.day > lastDay ? lastDay : selected.day,
   );
 }
+
+/// The last day the calendar shows when the month of [date] is picked: today
+/// for the current month, otherwise the end of that month.
+DateTime lastCalendarDay(DateTime date, DateTime now) {
+  if (date.year == now.year && date.month == now.month) {
+    return DateTime(now.year, now.month, now.day);
+  }
+  return DateTime(date.year, date.month + 1, 0);
+}
+
+/// The 31 days up to [lastDay], newest first, so a whole month always fits.
+List<DateTime> calendarDays(DateTime lastDay) => [
+  for (var i = 0; i < 31; i++)
+    DateTime(lastDay.year, lastDay.month, lastDay.day - i),
+];

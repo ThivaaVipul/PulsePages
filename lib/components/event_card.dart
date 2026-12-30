@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:pulsepages/screens/edit_event_page.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -7,9 +8,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 class EventCard extends StatelessWidget {
   final Map<String, dynamic> eventData;
-  final String docId;
+  final DocumentReference eventRef;
 
-  const EventCard({super.key, required this.eventData, required this.docId});
+  const EventCard({super.key, required this.eventData, required this.eventRef});
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +20,8 @@ class EventCard extends StatelessWidget {
           context,
           MaterialPageRoute(
             builder:
-                (context) => EditEventPage(eventData: eventData, docId: docId),
+                (context) =>
+                    EditEventPage(eventData: eventData, eventRef: eventRef),
           ),
         );
       },
@@ -119,7 +121,7 @@ class EventCard extends StatelessWidget {
                             builder:
                                 (context) => EditEventPage(
                                   eventData: eventData,
-                                  docId: docId,
+                                  eventRef: eventRef,
                                 ),
                           ),
                         );

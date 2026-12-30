@@ -9,6 +9,8 @@ import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:photo_view/photo_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:pulsepages/components/calendar_bar.dart';
+import 'package:pulsepages/components/confirm_delete.dart';
 import 'package:pulsepages/services/backend_service.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
 import 'edit_journal_page.dart';
@@ -25,6 +27,8 @@ class _JournalPageState extends State<JournalPage> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   DateTime _selectedDate = DateTime.now();
+  // The month picked in the menu, or null to show the days up to today.
+  DateTime? _calendarMonth;
   bool _isLoading = false;
   bool _isRegenerating = false;
   String? _generatedJournalJson;
@@ -106,6 +110,7 @@ class _JournalPageState extends State<JournalPage> {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
     final userId = _auth.currentUser?.uid;
     final selectedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
@@ -177,7 +182,16 @@ class _JournalPageState extends State<JournalPage> {
         children: [
           SizedBox(height: 20),
           // Calendar Bar
-          _buildCalendarBar(),
+          CalendarBar(
+            selectedDate: _selectedDate,
+            lastDay: lastCalendarDay(_calendarMonth ?? now, now),
+            onSelected: (date) {
+              setState(() {
+                _selectedDate = date;
+              });
+              _fetchJournalForSelectedDate();
+            },
+          ),
           SizedBox(height: 20),
           // Journal Content or Generate Button
           Expanded(
@@ -249,56 +263,6 @@ class _JournalPageState extends State<JournalPage> {
     );
   }
 
-  Widget _buildCalendarBar() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: List.generate(30, (index) {
-          final date = DateTime.now().subtract(Duration(days: index));
-          final isSelected = date.day == _selectedDate.day;
-
-          return GestureDetector(
-            onTap: () {
-              setState(() {
-                _selectedDate = date;
-              });
-              _fetchJournalForSelectedDate();
-            },
-            child: Container(
-              margin: EdgeInsets.symmetric(horizontal: 8),
-              padding: EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color:
-                    isSelected
-                        ? Theme.of(context).primaryColor
-                        : Colors.grey[200],
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    DateFormat('dd').format(date),
-                    style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.black,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    DateFormat('EEE').format(date),
-                    style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.grey,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-
   Widget _buildMonthDropdown() {
     final months = [
       'Jan',
@@ -329,6 +293,7 @@ class _JournalPageState extends State<JournalPage> {
             );
             setState(() {
               _selectedDate = newDate;
+              _calendarMonth = newDate;
             });
             _fetchJournalForSelectedDate();
           }
@@ -452,6 +417,10 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   Future<void> _deleteJournal() async {
+    if (!await confirmDelete(context, 'Delete this journal?') || !mounted) {
+      return;
+    }
+
     final userId = _auth.currentUser?.uid;
     final selectedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
 

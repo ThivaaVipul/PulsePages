@@ -51,4 +51,19 @@ void main() {
       expect(dateForMonth(DateTime(2026, 12, 20), 1, now), now);
     });
   });
+
+  group('calendar days', () {
+    final now = DateTime(2026, 12, 30, 23, 59);
+
+    test('end today in the current month', () {
+      expect(lastCalendarDay(now, now), DateTime(2026, 12, 30));
+    });
+
+    test('cover all of an earlier month', () {
+      final lastDay = lastCalendarDay(DateTime(2026, 10, 12), now);
+      final days = calendarDays(lastDay);
+      expect(days.first, DateTime(2026, 10, 31));
+      expect(days.last, DateTime(2026, 10, 1));
+    });
+  });
 }

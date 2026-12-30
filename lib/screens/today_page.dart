@@ -61,9 +61,11 @@ class _TodayPageState extends State<TodayPage> {
             itemCount: events.length,
             itemBuilder: (context, index) {
               final event = events[index].data() as Map<String, dynamic>;
-              final docId = events[index].id;
 
-              return EventCard(eventData: event, docId: docId);
+              return EventCard(
+                eventData: event,
+                eventRef: events[index].reference,
+              );
             },
           );
         },

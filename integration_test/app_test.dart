@@ -15,6 +15,7 @@ import 'package:intl/intl.dart';
 import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
 import 'package:pulsepages/main.dart' as app;
 import 'package:pulsepages/screens/auth/login_page.dart';
+import 'package:pulsepages/screens/edit_event_page.dart';
 
 import 'fakes.dart';
 
@@ -144,9 +145,18 @@ void main() {
     expect(event['imageUrl'], endsWith('/$folder/photo2.png'));
     expect(services.imageLog, hasLength(3));
 
-    step('save an event when the AI caption fails');
+    step('save an event without its place when the AI caption fails');
     services.aiReply = null;
+    final lookups = services.placeLookups;
     await tap(tester, find.byType(FloatingActionButton));
+    // Turn the location off after the place was found.
+    await waitUntil(
+      tester,
+      () async => services.placeLookups > lookups,
+      what: 'the place',
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tap(tester, find.byType(Checkbox));
     await enterDescription(tester, 'Evening walk');
     await tap(tester, find.widgetWithText(ElevatedButton, 'Create Event'));
     await waitFor(tester, find.textContaining('the AI caption failed'));
@@ -156,6 +166,11 @@ void main() {
             .docs
             .single;
     expect(walk['caption'], isNull);
+    expect(walk['location'], isNull);
+    expect(walk['placeName'], isNull);
+    expect(walk['placeAddress'], isNull);
+    expect(services.aiRequests.last['description'], 'Evening walk');
+    expect(services.aiRequests.last['placeName'], isNull);
 
     step('generate a journal');
     services.aiReply = journalReply('A day by the sea');
@@ -193,6 +208,67 @@ void main() {
     await tap(tester, find.byIcon(Icons.save));
     await waitFor(tester, find.text('Journal saved successfully!'));
     expect((await journal.get()).data(), contains('updatedAt'));
+
+    step('ask before deleting the journal');
+    await tap(tester, find.text('Delete Journal'));
+    await tap(tester, find.text('Cancel'));
+    expect((await journal.get()).exists, isTrue);
+    await tap(tester, find.text('Delete Journal'));
+    await tap(tester, inDialog('Delete'));
+    await waitFor(tester, find.text('Journal deleted successfully!'));
+    expect((await journal.get()).exists, isFalse);
+
+    step('change an event after its day is over');
+    final yesterday = DateFormat(
+      'yyyy-MM-dd',
+    ).format(DateTime.now().subtract(const Duration(days: 1)));
+    final lateEvent = FirebaseFirestore.instance
+        .collection('events')
+        .doc(user.uid)
+        .collection(yesterday)
+        .doc('late');
+    await lateEvent.set({
+      'description': 'Late train',
+      'caption': 'Almost home.',
+      'imageUrl':
+          'https://res.cloudinary.com/placeholder/image/upload/v1/$folder/late.png',
+      'timestamp': Timestamp.now(),
+    });
+    await openEvent(tester, lateEvent);
+    await enterDescription(tester, 'Last train');
+    await tap(tester, find.text('Save'));
+    await waitFor(tester, find.text('Event updated successfully!'));
+    expect((await lateEvent.get())['description'], 'Last train');
+
+    step('ask before deleting an event');
+    await openEvent(tester, lateEvent);
+    await tap(tester, find.text('Delete'));
+    await tap(tester, find.text('Cancel'));
+    expect((await lateEvent.get()).exists, isTrue);
+    expect(services.imageLog, hasLength(3));
+    await tap(tester, find.text('Delete'));
+    await tap(tester, inDialog('Delete'));
+    await waitFor(tester, find.text('Event deleted successfully!'));
+    expect((await lateEvent.get()).exists, isFalse);
+    expect(services.imageLog.last, 'delete $folder/late');
+  });
+
+  testWidgets('shows the name of someone who signed up with email', (
+    tester,
+  ) async {
+    await FirebaseAuth.instance.signOut();
+    app.main();
+
+    await tap(tester, find.text('Sign up'));
+    await enterText(tester, 'Username', 'Nila');
+    await enterText(tester, 'Email', 'nila@example.com');
+    await enterText(tester, 'Password', 'a-test-password');
+    await enterText(tester, 'Confirm Password', 'a-test-password');
+    await tap(tester, find.widgetWithText(ElevatedButton, 'Sign up'));
+    await waitFor(tester, find.text('Add an Event'));
+
+    await tap(tester, find.text('Profile'));
+    await waitFor(tester, find.text('Nila'));
   });
 }
 
@@ -246,10 +322,35 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-Future<void> enterDescription(WidgetTester tester, String text) async {
-  final field = find.widgetWithText(TextField, 'Event Description');
+Finder inDialog(String text) =>
+    find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
+
+Future<void> openEvent(WidgetTester tester, DocumentReference event) async {
+  final data = (await event.get()).data() as Map<String, dynamic>;
+  final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+  navigator.push(
+    MaterialPageRoute(
+      builder: (context) => EditEventPage(eventData: data, eventRef: event),
+    ),
+  );
+}
+
+Future<void> enterDescription(WidgetTester tester, String text) =>
+    enterText(tester, 'Event Description', text);
+
+Future<void> enterText(WidgetTester tester, String label, String text) async {
+  final field = find.widgetWithText(TextField, label);
   await waitFor(tester, field);
   await tester.pump(const Duration(milliseconds: 600));
-  await tester.enterText(field, text);
-  await tester.pump(const Duration(milliseconds: 300));
+
+  // The device's own keyboard can put back the text a field already had, so
+  // check that the new text stays.
+  final controller = tester.widget<TextField>(field).controller!;
+  await waitUntil(tester, () async {
+    await tester.enterText(field, text);
+    await tester.pump(const Duration(seconds: 1));
+    if (controller.text == text) return true;
+    debugPrint('"$label" went back to "${controller.text}", typing it again');
+    return false;
+  }, what: '"$text" in "$label"');
 }
