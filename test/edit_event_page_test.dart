@@ -1,10 +1,12 @@
+// The fake below stands in for a Firestore document.
+// ignore_for_file: subtype_of_sealed_class, must_be_immutable
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulsepages/screens/edit_event_page.dart';
 
 /// Records what the page does to the event it was opened with.
-// ignore: subtype_of_sealed_class
 class FakeEvent extends Fake
     implements DocumentReference<Map<String, dynamic>> {
   Map<Object, Object?>? updated;
