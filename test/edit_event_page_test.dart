@@ -1,0 +1,80 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pulsepages/screens/edit_event_page.dart';
+
+/// Records what the page does to the event it was opened with.
+// ignore: subtype_of_sealed_class
+class FakeEvent extends Fake
+    implements DocumentReference<Map<String, dynamic>> {
+  Map<Object, Object?>? updated;
+  bool deleted = false;
+
+  @override
+  Future<void> update(Map<Object, Object?> data) async => updated = data;
+
+  @override
+  Future<void> delete() async => deleted = true;
+}
+
+void main() {
+  Future<FakeEvent> open(WidgetTester tester) async {
+    final event = FakeEvent();
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .push(
+          MaterialPageRoute(
+            builder:
+                (context) => EditEventPage(
+                  eventData: const {
+                    'description': 'Late train',
+                    'caption': 'Almost home.',
+                  },
+                  eventRef: event,
+                ),
+          ),
+        );
+    await tester.pumpAndSettle();
+    return event;
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('saves the changes to the event that was opened', (tester) async {
+    final event = await open(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Event Description'),
+      'Last train',
+    );
+    await tap(tester, find.text('Save'));
+
+    expect(event.updated?['description'], 'Last train');
+    expect(event.updated?['caption'], 'Almost home.');
+    expect(find.text('Event updated successfully!'), findsOneWidget);
+    expect(find.byType(EditEventPage), findsNothing);
+  });
+
+  testWidgets('asks before deleting', (tester) async {
+    final event = await open(tester);
+    await tap(tester, find.text('Delete'));
+    await tap(tester, find.text('Cancel'));
+    expect(event.deleted, isFalse);
+    expect(find.byType(EditEventPage), findsOneWidget);
+
+    await tap(tester, find.text('Delete'));
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Delete'),
+      ),
+    );
+    expect(event.deleted, isTrue);
+    expect(find.byType(EditEventPage), findsNothing);
+  });
+}

@@ -342,6 +342,15 @@ Future<void> enterText(WidgetTester tester, String label, String text) async {
   final field = find.widgetWithText(TextField, label);
   await waitFor(tester, field);
   await tester.pump(const Duration(milliseconds: 600));
-  await tester.enterText(field, text);
-  await tester.pump(const Duration(milliseconds: 300));
+
+  // The device's own keyboard can put back the text a field already had, so
+  // check that the new text stays.
+  final controller = tester.widget<TextField>(field).controller!;
+  await waitUntil(tester, () async {
+    await tester.enterText(field, text);
+    await tester.pump(const Duration(seconds: 1));
+    if (controller.text == text) return true;
+    debugPrint('"$label" went back to "${controller.text}", typing it again');
+    return false;
+  }, what: '"$text" in "$label"');
 }
