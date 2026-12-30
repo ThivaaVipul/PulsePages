@@ -56,7 +56,8 @@ void main() {
     await tap(tester, find.text('Save'));
 
     expect(event.updated?['description'], 'Last train');
-    expect(event.updated?['caption'], 'Almost home.');
+    // Left alone, in case the AI wrote one in the meantime.
+    expect(event.updated, isNot(contains('caption')));
     expect(find.text('Event updated successfully!'), findsOneWidget);
     expect(find.byType(EditEventPage), findsNothing);
   });

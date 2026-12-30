@@ -3,10 +3,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:photo_view/photo_view.dart';
-import 'package:image_picker/image_picker.dart';
 import 'dart:io';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:pulsepages/components/confirm_delete.dart';
+import 'package:pulsepages/components/pick_photo.dart';
 import 'package:pulsepages/services/backend_service.dart';
 
 class EditEventPage extends StatefulWidget {
@@ -25,8 +24,6 @@ class EditEventPage extends StatefulWidget {
 }
 
 class _EditEventPageState extends State<EditEventPage> {
-  final ImagePicker _picker = ImagePicker();
-
   late TextEditingController _descriptionController;
   late TextEditingController _captionController;
   late TextEditingController _placeNameController;
@@ -52,100 +49,9 @@ class _EditEventPageState extends State<EditEventPage> {
     );
   }
 
-  Future<void> _captureImageFromCamera() async {
-    PermissionStatus cameraStatus = await Permission.camera.request();
-
-    if (cameraStatus.isGranted) {
-      final pickedFile = await _picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 85,
-      );
-
-      if (pickedFile != null) {
-        setState(() {
-          _newImage = File(pickedFile.path);
-        });
-      }
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Camera permission is required to take photos'),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _pickImageFromGallery() async {
-    final pickedFile = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-    );
-
-    if (pickedFile != null) {
-      setState(() {
-        _newImage = File(pickedFile.path);
-      });
-    }
-  }
-
-  void _showImageSourceOptions() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (BuildContext context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  "Choose an option",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 20),
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(
-                      context,
-                    ).primaryColor.withOpacity(0.1),
-                    child: Icon(
-                      Icons.camera_alt,
-                      color: Theme.of(context).primaryColor,
-                    ),
-                  ),
-                  title: const Text("Take a photo"),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _captureImageFromCamera();
-                  },
-                ),
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(
-                      context,
-                    ).primaryColor.withOpacity(0.1),
-                    child: Icon(
-                      Icons.photo_library,
-                      color: Theme.of(context).primaryColor,
-                    ),
-                  ),
-                  title: const Text("Choose from gallery"),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _pickImageFromGallery();
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  Future<void> _changePhoto() async {
+    final photo = await pickPhoto(context);
+    if (photo != null && mounted) setState(() => _newImage = photo);
   }
 
   Future<void> _deleteImage(String imageUrl) async {
@@ -180,7 +86,10 @@ class _EditEventPageState extends State<EditEventPage> {
 
       await widget.eventRef.update({
         'description': _descriptionController.text,
-        'caption': _captionController.text,
+        // An AI caption can arrive while this page is open. Don't replace it
+        // with the old text.
+        if (_captionController.text != (widget.eventData['caption'] ?? ''))
+          'caption': _captionController.text,
         'placeName': _placeNameController.text,
         'placeAddress': _placeAddressController.text,
         'imageUrl': imageUrl,
@@ -412,7 +321,7 @@ class _EditEventPageState extends State<EditEventPage> {
                       ),
                       const SizedBox(height: 10),
                       GestureDetector(
-                        onTap: _showImageSourceOptions,
+                        onTap: _changePhoto,
                         child: Container(
                           height: 50,
                           width: double.infinity,
@@ -437,7 +346,7 @@ class _EditEventPageState extends State<EditEventPage> {
                   )
                 else
                   GestureDetector(
-                    onTap: _showImageSourceOptions,
+                    onTap: _changePhoto,
                     child: Container(
                       height: 180,
                       width: double.infinity,

@@ -16,7 +16,10 @@ import 'package:pulsepages/utils/journal_utils.dart';
 import 'edit_journal_page.dart';
 
 class JournalPage extends StatefulWidget {
-  const JournalPage({super.key});
+  /// Writes today's journal right away, unless there already is one.
+  final bool writeToday;
+
+  const JournalPage({super.key, this.writeToday = false});
 
   @override
   // ignore: library_private_types_in_public_api
@@ -39,10 +42,21 @@ class _JournalPageState extends State<JournalPage> {
   void initState() {
     super.initState();
     _quillController = quill.QuillController.basic();
-    _fetchJournalForSelectedDate();
+    _openToday();
   }
 
-  Future<void> _fetchJournalForSelectedDate() async {
+  Future<void> _openToday() async {
+    final today = _selectedDate;
+    final writeToday = widget.writeToday;
+    final isMissing = await _fetchJournalForSelectedDate();
+    if (writeToday && isMissing && mounted && _selectedDate == today) {
+      await _generateJournal();
+    }
+  }
+
+  /// Returns true only if it's certain that the day has no journal.
+  Future<bool> _fetchJournalForSelectedDate() async {
+    var isMissing = false;
     setState(() {
       _isLoading = true;
       _generatedJournalJson = null;
@@ -63,6 +77,7 @@ class _JournalPageState extends State<JournalPage> {
               .doc('journal')
               .get();
 
+      isMissing = !journalSnapshot.exists;
       if (journalSnapshot.exists) {
         final journalData = journalSnapshot.data() as Map<String, dynamic>;
         setState(() {
@@ -106,6 +121,7 @@ class _JournalPageState extends State<JournalPage> {
         });
       }
     }
+    return isMissing;
   }
 
   @override

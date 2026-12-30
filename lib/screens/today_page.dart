@@ -1,136 +1,164 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:pulsepages/components/event_card.dart';
-import 'package:pulsepages/screens/create_event_page.dart';
+import 'package:pulsepages/components/event_composer.dart';
+import 'package:pulsepages/models/day_event.dart';
+import 'package:pulsepages/screens/edit_event_page.dart';
+import 'package:pulsepages/screens/today_view.dart';
+import 'package:pulsepages/services/backend_service.dart';
+import 'package:pulsepages/services/caption_writer.dart';
 
+/// Loads and saves today's events. TodayView shows them.
 class TodayPage extends StatefulWidget {
-  const TodayPage({super.key});
+  final VoidCallback onWriteJournal;
+
+  const TodayPage({super.key, required this.onWriteJournal});
 
   @override
-  // ignore: library_private_types_in_public_api
-  _TodayPageState createState() => _TodayPageState();
+  State<TodayPage> createState() => _TodayPageState();
 }
 
-class _TodayPageState extends State<TodayPage> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
+  late DateTime _day;
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _events;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _showDay(DateTime.now());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The app can stay open in the background until the next day.
+    if (state == AppLifecycleState.resumed) _showToday();
+  }
+
+  void _showToday() {
+    final now = DateTime.now();
+    if (!DateUtils.isSameDay(now, _day)) setState(() => _showDay(now));
+  }
+
+  void _showDay(DateTime day) {
+    _day = day;
+    _events = _eventsOf(day).orderBy('timestamp').snapshots();
+  }
+
+  CollectionReference<Map<String, dynamic>> _eventsOf(DateTime day) =>
+      FirebaseFirestore.instance
+          .collection('events')
+          .doc(FirebaseAuth.instance.currentUser?.uid)
+          .collection(DateFormat('yyyy-MM-dd').format(day));
+
+  Future<bool> _addEvent(NewEvent newEvent) async {
+    String? imageUrl;
+    if (newEvent.photo != null) {
+      try {
+        imageUrl = await BackendService.uploadImage(newEvent.photo!);
+      } catch (e) {
+        debugPrint('Uploading the photo failed: $e');
+        _showMessage("Couldn't upload the photo. Try again.");
+        return false;
+      }
+    }
+
+    final now = DateTime.now();
+    final event = _eventsOf(now).doc();
+    final place = newEvent.place;
+
+    // Firestore shows the event at once and syncs it when there's a connection,
+    // so don't wait for that.
+    unawaited(
+      event
+          .set({
+            'description': newEvent.description,
+            'imageUrl': imageUrl,
+            'caption': null,
+            'timestamp': Timestamp.fromDate(now),
+            'location': place?.location,
+            'placeName': place?.name,
+            'placeAddress': place?.address,
+          })
+          .catchError((Object e) {
+            debugPrint('Saving the event failed: $e');
+            _showMessage('Couldn\'t save "${newEvent.description}".');
+          }),
+    );
+    unawaited(
+      CaptionWriter.write(
+        event,
+        description: newEvent.description,
+        placeName: place?.name,
+        imageUrl: imageUrl,
+      ),
+    );
+    if (mounted) _showToday();
+    return true;
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final userId = _auth.currentUser?.uid;
-    final todayDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    return StreamBuilder(
+      stream: _events,
+      builder: (context, snapshot) {
+        final isLoading = snapshot.connectionState == ConnectionState.waiting;
+        final docs = isLoading ? null : snapshot.data?.docs;
+        QueryDocumentSnapshot<Map<String, dynamic>> docOf(DayEvent event) =>
+            docs!.firstWhere((doc) => doc.id == event.id);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          "Today's Events",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
-        ),
-        centerTitle: true,
-        backgroundColor: Theme.of(context).primaryColor,
-        elevation: 0,
-        iconTheme: IconThemeData(color: Colors.white),
-      ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream:
-            _firestore
-                .collection('events')
-                .doc(userId)
-                .collection(todayDate)
-                .orderBy('timestamp', descending: true)
-                .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return _noEventsWidget(context);
-          }
-
-          final events = snapshot.data!.docs;
-
-          return ListView.builder(
-            padding: EdgeInsets.all(16.0),
-            itemCount: events.length,
-            itemBuilder: (context, index) {
-              final event = events[index].data() as Map<String, dynamic>;
-
-              return EventCard(
-                eventData: event,
-                eventRef: events[index].reference,
-              );
-            },
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => CreateEventPage()),
-          );
-        },
-        child: Icon(Icons.add),
-      ),
-    );
-  }
-
-  Widget _noEventsWidget(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(Icons.edit, size: 80, color: Theme.of(context).primaryColor),
-            SizedBox(height: 20),
-            Text(
-              "It looks like you haven't recorded anything yet today.",
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey[700],
+        return ValueListenableBuilder(
+          valueListenable: CaptionWriter.writing,
+          builder:
+              (context, writing, _) => TodayView(
+                day: _day,
+                events:
+                    docs
+                        ?.map((doc) => DayEvent.fromMap(doc.id, doc.data()))
+                        .toList(),
+                hasError: snapshot.hasError,
+                writingCaptions: writing,
+                onAdd: _addEvent,
+                onOpen: (event) {
+                  final doc = docOf(event);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (context) => EditEventPage(
+                            eventData: doc.data(),
+                            eventRef: doc.reference,
+                          ),
+                    ),
+                  );
+                },
+                onRetryCaption:
+                    (event) => CaptionWriter.write(
+                      docOf(event).reference,
+                      description: event.description,
+                      placeName: event.placeName,
+                      imageUrl: event.imageUrl,
+                    ),
+                onWriteJournal: widget.onWriteJournal,
               ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: 15),
-            Text(
-              "Every day holds something worth remembering. Take a moment to write down the events of your day!",
-              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: 30),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => CreateEventPage()),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
-                padding: EdgeInsets.symmetric(horizontal: 40, vertical: 12),
-                textStyle: TextStyle(fontSize: 16),
-              ),
-              child: Text(
-                "Add an Event",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 }

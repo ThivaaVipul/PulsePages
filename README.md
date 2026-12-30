@@ -47,7 +47,7 @@ Our goal is to create an interactive, engaging way for you to document your life
 
 - **✨ Daily Journal Entries**: Effortlessly create and save your thoughts, emotions, and memories with text, images, and location data.
 - **💬 AI-Generated Suggestions**: Let AI help you expand your entries—get meaningful content, reflections, or writing prompts to deepen your journaling experience.
-- **📍 Location Integration**: Automatically include location data in your journal entries for added context and personalization.
+- **📍 Location Integration**: Add the place to an event with one tap. The app only asks for your location when you do.
 - **🖼️ Image Uploads**: Enrich your entries with images to better capture the moments you want to remember.
 - **☁️ Cloud Storage**: Enjoy seamless access to your journals across all devices, as your entries and images are securely stored in Firebase Firestore and Cloudinary.
 - **🔒 Secure Authentication**: Your privacy is important. With Firebase Authentication, your login and account data are kept safe and secure.
