@@ -31,6 +31,24 @@ jobs:
       - run: flutter analyze --no-pub --no-fatal-infos
       - run: flutter test --no-pub
 
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+
   android:
     name: Run the app on an Android emulator
     runs-on: ubuntu-latest
