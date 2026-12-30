@@ -259,8 +259,8 @@ class _CreateEventPageState extends State<CreateEventPage> {
         'caption': caption,
         'timestamp': Timestamp.now(),
         'location': _storeLocation ? _positionToMap(_currentPosition) : null,
-        'placeName': _placeName,
-        'placeAddress': _placeAddress,
+        'placeName': _storeLocation ? _placeName : null,
+        'placeAddress': _storeLocation ? _placeAddress : null,
       };
 
       await _firestore

@@ -1,11 +1,33 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pulsepages/screens/auth/login_page.dart';
 
-class ProfilePage extends StatelessWidget {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key});
 
-  ProfilePage({super.key});
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  late final Future<String?> _name = _loadName();
+
+  /// Google accounts come with a name. With an email sign-up, the name is only
+  /// in Firestore.
+  Future<String?> _loadName() async {
+    final user = _auth.currentUser;
+    final name = user?.displayName;
+    if (user == null || (name != null && name.isNotEmpty)) return name;
+
+    final userDoc =
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get();
+    return userDoc.data()?['username'] as String?;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +57,16 @@ class ProfilePage extends StatelessWidget {
                           as ImageProvider,
             ),
             SizedBox(height: 10),
-            Text(
-              user?.displayName ?? "No Name",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            FutureBuilder<String?>(
+              future: _name,
+              builder: (context, snapshot) {
+                final isLoading =
+                    snapshot.connectionState == ConnectionState.waiting;
+                return Text(
+                  isLoading ? "" : snapshot.data ?? "No Name",
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                );
+              },
             ),
             SizedBox(height: 5),
             Text(

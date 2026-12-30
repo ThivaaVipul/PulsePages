@@ -2,22 +2,21 @@
 
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:intl/intl.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:pulsepages/components/confirm_delete.dart';
 import 'package:pulsepages/services/backend_service.dart';
 
 class EditEventPage extends StatefulWidget {
   final Map<String, dynamic> eventData;
-  final String docId;
+  final DocumentReference eventRef;
 
   const EditEventPage({
     super.key,
     required this.eventData,
-    required this.docId,
+    required this.eventRef,
   });
 
   @override
@@ -26,8 +25,6 @@ class EditEventPage extends StatefulWidget {
 }
 
 class _EditEventPageState extends State<EditEventPage> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
   final ImagePicker _picker = ImagePicker();
 
   late TextEditingController _descriptionController;
@@ -174,9 +171,6 @@ class _EditEventPageState extends State<EditEventPage> {
     });
 
     try {
-      final userId = _auth.currentUser?.uid;
-      final todayDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
-
       final String? oldImageUrl = widget.eventData['imageUrl'];
       String? imageUrl = oldImageUrl;
 
@@ -184,18 +178,13 @@ class _EditEventPageState extends State<EditEventPage> {
         imageUrl = await BackendService.uploadImage(_newImage!);
       }
 
-      await _firestore
-          .collection('events')
-          .doc(userId)
-          .collection(todayDate)
-          .doc(widget.docId)
-          .update({
-            'description': _descriptionController.text,
-            'caption': _captionController.text,
-            'placeName': _placeNameController.text,
-            'placeAddress': _placeAddressController.text,
-            'imageUrl': imageUrl,
-          });
+      await widget.eventRef.update({
+        'description': _descriptionController.text,
+        'caption': _captionController.text,
+        'placeName': _placeNameController.text,
+        'placeAddress': _placeAddressController.text,
+        'imageUrl': imageUrl,
+      });
 
       // Only remove the old image once the event points to the new one.
       if (_newImage != null && oldImageUrl != null) {
@@ -232,24 +221,18 @@ class _EditEventPageState extends State<EditEventPage> {
   Future<void> deleteEvent() async {
     FocusScope.of(context).unfocus();
 
+    if (!await confirmDelete(context, 'Delete this event?') || !mounted) return;
+
     setState(() {
       _isLoading = true;
     });
 
     try {
-      final userId = _auth.currentUser?.uid;
-      final todayDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
-
+      // Only remove the image once the event is gone.
+      await widget.eventRef.delete();
       if (widget.eventData['imageUrl'] != null) {
         await _deleteImage(widget.eventData['imageUrl']);
       }
-
-      await _firestore
-          .collection('events')
-          .doc(userId)
-          .collection(todayDate)
-          .doc(widget.docId)
-          .delete();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

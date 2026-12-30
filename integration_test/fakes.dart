@@ -48,6 +48,9 @@ class FakeServices extends HttpOverrides {
   /// What the app sent to the backend for captions and journals.
   final List<Map<String, dynamic>> aiRequests = [];
 
+  /// How many times the app looked up the name of a place.
+  int placeLookups = 0;
+
   bool uploadsWork = true;
 
   /// The AI reply, or null to answer with an error.
@@ -96,6 +99,7 @@ class FakeServices extends HttpOverrides {
       response.headers.contentType = ContentType('image', 'png');
       response.add(photo);
     } else if (path == '/reverse') {
+      placeLookups++;
       _json(response, {
         'display_name': 'Beach Road, Galle, Sri Lanka',
         'address': {'road': 'Beach Road', 'city': 'Galle'},
