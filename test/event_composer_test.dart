@@ -46,6 +46,12 @@ void main() {
     expect(added.single.place, isNull);
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text, isEmpty);
+    expect(field.focusNode!.hasFocus, isFalse);
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(find.text('Add place'), findsOneWidget);
   });
 
   testWidgets('adds the place only when asked, and can remove it', (

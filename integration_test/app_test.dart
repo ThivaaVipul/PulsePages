@@ -358,8 +358,9 @@ final composer = find.byType(TextField);
 Finder field(String label) => find.widgetWithText(TextField, label);
 
 Future<void> enterText(WidgetTester tester, Finder field, String text) async {
-  await waitFor(tester, field);
-  await tester.pump(const Duration(milliseconds: 600));
+  // enterText doesn't focus a field again if it was the last one it typed in,
+  // so tap it first, like a user does.
+  await tap(tester, field);
 
   // The device's own keyboard can put back the text a field already had, so
   // check that the new text stays.
