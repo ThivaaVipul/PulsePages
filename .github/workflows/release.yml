@@ -1,8 +1,7 @@
 name: Release
 
 # Builds a signed APK and attaches it to a draft release. To start it, open this
-# workflow under Actions on GitHub and choose "Run workflow", or push a tag like
-# v1.0.1.
+# workflow under Actions on GitHub and choose "Run workflow".
 # The draft is only visible to people with write access until it's published.
 #
 # Needs these repository secrets:
@@ -20,8 +19,6 @@ on:
       version:
         description: Version number, like 1.0.1
         required: true
-  push:
-    tags: ["v*"]
   pull_request:
     paths:
       - .github/**
@@ -54,7 +51,6 @@ jobs:
         run: |
           case "$GITHUB_EVENT_NAME" in
             workflow_dispatch) version="${INPUT_VERSION#v}" ;;
-            push) version="${GITHUB_REF_NAME#v}" ;;
             *) version=0.0.0 ;;
           esac
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -135,5 +131,6 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        # Without an existing tag, GitHub creates it when the draft is published.
+        # GitHub creates the tag when the draft is published. Tags must not start
+        # this workflow, or publishing would build the same version again.
         run: gh release create "v$VERSION" PulsePages-*.apk --draft --target "$GITHUB_SHA" --generate-notes
