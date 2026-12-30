@@ -1,8 +1,10 @@
 import { HttpError } from './http_error.js';
 import { fetchSmallImage } from './images.js';
 
-const MODEL = 'minimax/minimax-m3:free';
-const ATTEMPTS = 3;
+const API_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+
+// One per attempt. The last one is a backup in case the first model is gone.
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const MAX_EVENTS = 50;
 
 export async function writeCaption(body, userId, env) {
@@ -30,7 +32,7 @@ Avoid adding random date and location details.
 
 Ensure the response is natural, human-like, and under 50 words as you are writing your daily journal.`;
   }
-  return { caption: await askAi(content, 150, env) };
+  return { caption: await askAi(content, 1000, env) };
 }
 
 export async function writeJournal(body, _userId, env) {
@@ -46,24 +48,25 @@ export async function writeJournal(body, _userId, env) {
 **Address:** ${text(event?.placeAddress) || 'No Address'}`,
     )
     .join('\n\n');
-  return { journal: await askAi(journalPrompt(summaries), 3000, env) };
+  return { journal: await askAi(journalPrompt(summaries), 8000, env) };
 }
 
 function text(value) {
   return typeof value === 'string' ? value.trim().slice(0, 2000) : '';
 }
 
+// maxTokens also has to cover the model's thinking, which isn't in the reply.
 async function askAi(content, maxTokens, env) {
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  for (const [index, model] of MODELS.entries()) {
+    const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+        Authorization: `Bearer ${env.GEMINI_API_KEY}`,
         'Content-Type': 'application/json',
-        'X-Title': 'PulsePages App',
       },
       body: JSON.stringify({
-        model: MODEL,
+        model,
+        reasoning_effort: 'low',
         messages: [{ role: 'user', content }],
         temperature: 0.7,
         max_tokens: maxTokens,
@@ -74,10 +77,10 @@ async function askAi(content, maxTokens, env) {
       if (typeof reply === 'string' && reply.trim()) return reply.trim();
       console.warn('The AI reply was empty');
     } else {
-      console.warn('OpenRouter failed:', response.status, await response.text());
+      console.warn('Gemini failed:', model, response.status, await response.text());
     }
-    // The free model is often busy for a moment.
-    if (attempt < ATTEMPTS) await new Promise((done) => setTimeout(done, 1500));
+    // It can be busy for a moment.
+    if (index < MODELS.length - 1) await new Promise((done) => setTimeout(done, 1500));
   }
   throw new HttpError(502, 'The AI is not available right now');
 }

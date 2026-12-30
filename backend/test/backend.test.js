@@ -12,7 +12,7 @@ const env = {
   CLOUDINARY_CLOUD_NAME: 'cloud',
   CLOUDINARY_API_KEY: 'cloudinary-key',
   CLOUDINARY_API_SECRET: 'cloudinary-secret',
-  OPENROUTER_API_KEY: 'openrouter-key',
+  GEMINI_API_KEY: 'gemini-key',
   RATE_LIMITER: { limit: async () => ({ success: !limited }) },
 };
 
@@ -29,7 +29,7 @@ before(async () => {
     url = String(url);
     if (url.includes('securetoken@system')) return Response.json({ keys: [jwk] });
     requests.push({ url, ...options });
-    if (url.includes('openrouter.ai')) {
+    if (url.includes('generativelanguage.googleapis.com')) {
       const reply = aiReplies.shift();
       return reply === undefined
         ? new Response('busy', { status: 429 })
@@ -97,9 +97,9 @@ test('says what is missing without showing any values', async () => {
   const get = async (settings) =>
     (await worker.fetch(new Request('https://backend.test/'), settings)).json();
   assert.deepEqual(await get(env), { ready: true });
-  assert.deepEqual(await get({ ...env, OPENROUTER_API_KEY: '' }), {
+  assert.deepEqual(await get({ ...env, GEMINI_API_KEY: '' }), {
     ready: false,
-    missing: ['OPENROUTER_API_KEY'],
+    missing: ['GEMINI_API_KEY'],
   });
   assert.equal((await call('/images/sign', {}, undefined, { ...env, FIREBASE_PROJECT_ID: '' })).status, 503);
 });
@@ -152,7 +152,7 @@ test('writes a caption from a small version of the photo', async () => {
   const [prompt, image] = JSON.parse(requests[1].body).messages[0].content;
   assert.match(prompt.text, /Lunch/);
   assert.equal(image.image_url.url, `data:image/jpeg;base64,${btoa('photo')}`);
-  assert.equal(requests[1].headers.Authorization, 'Bearer openrouter-key');
+  assert.equal(requests[1].headers.Authorization, 'Bearer gemini-key');
 
   assert.equal((await call('/caption', { description: 'Lunch', imageUrl: photo('bob/1') })).status, 403);
 });
@@ -183,5 +183,8 @@ test('retries when the AI is busy, then gives up without showing details', async
   const { status, body } = await call('/caption', { description: 'Walk' });
   assert.equal(status, 502);
   assert.deepEqual(body, { error: 'The AI is not available right now' });
-  assert.equal(requests.length, 3);
+  assert.deepEqual(
+    requests.map((request) => JSON.parse(request.body).model),
+    ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+  );
 });

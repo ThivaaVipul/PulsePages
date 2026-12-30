@@ -1,6 +1,6 @@
 # PulsePages backend
 
-A small Cloudflare Worker that holds the Cloudinary and OpenRouter keys, so they
+A small Cloudflare Worker that holds the Cloudinary and Gemini keys, so they
 aren't inside the app. Every request needs the Firebase login of a PulsePages user.
 
 | Request | What it does |
@@ -21,7 +21,7 @@ and Secrets**, all with the type **Secret**:
 - `CLOUDINARY_CLOUD_NAME`
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`
-- `OPENROUTER_API_KEY`
+- `GEMINI_API_KEY`, from [Google AI Studio](https://aistudio.google.com/apikey)
 
 Open the Worker's address in a browser. It lists anything that's still missing.
 Every push to `main` deploys it again.
