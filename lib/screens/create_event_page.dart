@@ -5,8 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:pulsepages/constants/constants.dart';
-import 'package:pulsepages/services/cloudinary_service.dart';
+import 'package:pulsepages/services/backend_service.dart';
 import 'package:intl/intl.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -218,134 +217,6 @@ class _CreateEventPageState extends State<CreateEventPage> {
     };
   }
 
-  Future<String> _generateCaptionFromImage(File image) async {
-    const String apiUrl = "https://openrouter.ai/api/v1/chat/completions";
-    const String apiKey = Constants.chatApiKey;
-
-    final base64Image = base64Encode(image.readAsBytesSync());
-
-    final Map<String, dynamic> requestBody = {
-      "model": "minimax/minimax-m3:free",
-      "messages": [
-        {
-          "role": "user",
-          "content": [
-            {
-              "type": "text",
-              "text":
-                  "Provide a detailed **single** description of this image as you are the one journaling the events on your day. My description: $_description. Do not list multiple options. Describe the main subject in a concise, informative, and natural manner. Keep it under 50 words.",
-            },
-            {
-              "type": "image_url",
-              "image_url": {"url": "data:image/jpeg;base64,$base64Image"},
-            },
-          ],
-        },
-      ],
-      "temperature": 0.7,
-      "max_tokens": 150,
-    };
-
-    for (int i = 0; i < 3; i++) {
-      final response = await http.post(
-        Uri.parse(apiUrl),
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer $apiKey",
-          "HTTP-Referer": "https://github.com/PulsePages",
-          "X-Title": "PulsePages App",
-        },
-        body: jsonEncode(requestBody),
-      );
-
-      if (response.statusCode == 200) {
-        final responseData = jsonDecode(utf8.decode(response.bodyBytes));
-        String text =
-            responseData["choices"][0]["message"]["content"]
-                ?.toString()
-                .trim() ??
-            "No caption generated";
-        return text;
-      } else {
-        if (i == 2) {
-          throw Exception(
-            'Error generating caption after retries: ${response.body}',
-          );
-        }
-        await Future.delayed(Duration(milliseconds: 1500));
-      }
-    }
-    throw Exception('Unknown error generating caption');
-  }
-
-  Future<String> _generateCaptionFromDescription(String description) async {
-    const String apiUrl = "https://openrouter.ai/api/v1/chat/completions";
-    const String apiKey = Constants.chatApiKey;
-
-    final Map<String, dynamic> requestBody = {
-      "model": "minimax/minimax-m3:free",
-      "messages": [
-        {
-          "role": "user",
-          "content":
-              _storeLocation
-                  ? """
-        Generate a single, well-structured caption based on the following event description and location. 
-        The caption should be engaging, vivid, and descriptive, yet concise. 
-        Avoid multiple options or formatting styles—return only **one** refined caption.
-        Avoid adding random date and location details.
-
-        **Event Description:** "$description"
-        **Event Location:** "$_placeName"
-
-        Ensure the response is natural, human-like, and under 50 words as you are writing your daily journal.
-        """
-                  : """
-        Generate a single, well-structured caption based on the following event description. 
-        The caption should be engaging, vivid, and descriptive, yet concise. 
-        Avoid multiple options or formatting styles—return only **one** refined caption.
-        Avoid adding random date and location details.
-
-        **Event Description:** "$description"
-
-        Ensure the response is natural, human-like, and under 50 words as you are writing your daily journal.
-        """,
-        },
-      ],
-      "temperature": 0.7,
-      "max_tokens": 150,
-    };
-
-    for (int i = 0; i < 3; i++) {
-      final response = await http.post(
-        Uri.parse(apiUrl),
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer $apiKey",
-          "HTTP-Referer": "https://github.com/PulsePages",
-          "X-Title": "PulsePages App",
-        },
-        body: jsonEncode(requestBody),
-      );
-
-      if (response.statusCode == 200) {
-        final responseData = jsonDecode(utf8.decode(response.bodyBytes));
-        return responseData["choices"][0]["message"]["content"]
-                ?.toString()
-                .trim() ??
-            "No caption generated";
-      } else {
-        if (i == 2) {
-          throw Exception(
-            'Error generating caption after retries: ${response.body}',
-          );
-        }
-        await Future.delayed(Duration(milliseconds: 1500));
-      }
-    }
-    throw Exception('Unknown error generating caption');
-  }
-
   Future<void> _submitEvent() async {
     FocusScope.of(context).unfocus();
 
@@ -365,14 +236,15 @@ class _CreateEventPageState extends State<CreateEventPage> {
       String? caption;
 
       if (_image != null) {
-        imageUrl = await CloudinaryService.uploadImage(_image!);
+        imageUrl = await BackendService.uploadImage(_image!);
       }
 
       try {
-        caption =
-            _image != null
-                ? await _generateCaptionFromImage(_image!)
-                : await _generateCaptionFromDescription(_description);
+        caption = await BackendService.generateCaption(
+          description: _description,
+          placeName: _storeLocation ? _placeName : null,
+          imageUrl: imageUrl,
+        );
       } catch (e) {
         // Still save the event. A caption can be added by editing it.
         debugPrint('Caption generation failed: $e');

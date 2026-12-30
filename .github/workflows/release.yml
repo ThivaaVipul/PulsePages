@@ -7,7 +7,6 @@ name: Release
 #
 # Needs these repository secrets:
 #   GOOGLE_SERVICES_JSON       content of android/app/google-services.json
-#   CONSTANTS_DART             content of lib/constants/constants.dart
 #   ANDROID_KEYSTORE_BASE64    the signing keystore, base64 encoded
 #   ANDROID_KEYSTORE_PASSWORD
 #   ANDROID_KEY_ALIAS
@@ -68,15 +67,14 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-          CONSTANTS_DART: ${{ secrets.CONSTANTS_DART }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           missing=0
-          for name in GOOGLE_SERVICES_JSON CONSTANTS_DART ANDROID_KEYSTORE_BASE64 \
-            ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+          for name in GOOGLE_SERVICES_JSON ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD \
+            ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::The repository secret $name is not set."
               missing=1
@@ -84,8 +82,6 @@ jobs:
           done
           [ "$missing" = 0 ]
 
-          mkdir -p lib/constants
-          printf '%s\n' "$CONSTANTS_DART" > lib/constants/constants.dart
           printf '%s\n' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"

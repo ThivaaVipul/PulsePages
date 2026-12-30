@@ -8,7 +8,7 @@ import 'package:photo_view/photo_view.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:pulsepages/services/cloudinary_service.dart';
+import 'package:pulsepages/services/backend_service.dart';
 
 class EditEventPage extends StatefulWidget {
   final Map<String, dynamic> eventData;
@@ -151,9 +151,9 @@ class _EditEventPageState extends State<EditEventPage> {
     );
   }
 
-  Future<void> _deleteImageFromCloudinary(String imageUrl) async {
+  Future<void> _deleteImage(String imageUrl) async {
     try {
-      await CloudinaryService.deleteImage(imageUrl);
+      await BackendService.deleteImage(imageUrl);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -181,7 +181,7 @@ class _EditEventPageState extends State<EditEventPage> {
       String? imageUrl = oldImageUrl;
 
       if (_newImage != null) {
-        imageUrl = await CloudinaryService.uploadImage(_newImage!);
+        imageUrl = await BackendService.uploadImage(_newImage!);
       }
 
       await _firestore
@@ -199,7 +199,7 @@ class _EditEventPageState extends State<EditEventPage> {
 
       // Only remove the old image once the event points to the new one.
       if (_newImage != null && oldImageUrl != null) {
-        await _deleteImageFromCloudinary(oldImageUrl);
+        await _deleteImage(oldImageUrl);
       }
 
       if (mounted) {
@@ -241,7 +241,7 @@ class _EditEventPageState extends State<EditEventPage> {
       final todayDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
 
       if (widget.eventData['imageUrl'] != null) {
-        await _deleteImageFromCloudinary(widget.eventData['imageUrl']);
+        await _deleteImage(widget.eventData['imageUrl']);
       }
 
       await _firestore

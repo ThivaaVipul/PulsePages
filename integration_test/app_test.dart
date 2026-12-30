@@ -72,6 +72,7 @@ void main() {
     await waitFor(tester, find.text('Add an Event'));
 
     final user = FirebaseAuth.instance.currentUser!;
+    final folder = 'pulsepages_images/${user.uid}';
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     final events = FirebaseFirestore.instance
         .collection('events')
@@ -108,7 +109,13 @@ void main() {
     var event = (await events.get()).docs.single;
     expect(event['description'], 'Lunch at the beach');
     expect(event['placeName'], 'Beach Road, Galle');
-    expect(event['imageUrl'], endsWith('/pulsepages_images/photo1.png'));
+    expect(event['imageUrl'], endsWith('/$folder/photo1.png'));
+
+    expect(services.aiRequests.single, {
+      'description': 'Lunch at the beach',
+      'placeName': 'Beach Road, Galle',
+      'imageUrl': event['imageUrl'],
+    });
 
     step('replace the photo');
     await tap(tester, find.byTooltip('Edit Event'));
@@ -118,11 +125,11 @@ void main() {
     await waitFor(tester, find.text('Event updated successfully!'));
 
     event = (await events.get()).docs.single;
-    expect(event['imageUrl'], endsWith('/pulsepages_images/photo2.png'));
+    expect(event['imageUrl'], endsWith('/$folder/photo2.png'));
     expect(services.imageLog, [
-      'upload pulsepages_images/photo1',
-      'upload pulsepages_images/photo2',
-      'delete pulsepages_images/photo1',
+      'upload $folder/photo1',
+      'upload $folder/photo2',
+      'delete $folder/photo1',
     ]);
 
     step('keep the old photo when the upload fails');
@@ -134,7 +141,7 @@ void main() {
     await waitFor(tester, find.textContaining('Failed to update event'));
 
     event = (await events.get()).docs.single;
-    expect(event['imageUrl'], endsWith('/pulsepages_images/photo2.png'));
+    expect(event['imageUrl'], endsWith('/$folder/photo2.png'));
     expect(services.imageLog, hasLength(3));
 
     step('save an event when the AI caption fails');
@@ -155,6 +162,14 @@ void main() {
     await tap(tester, find.text('Journal'));
     await tap(tester, find.text("Generate Today's Journal"));
     await waitFor(tester, find.text('Regenerate Journal'));
+    expect((await journal.get())['content'], contains('A day by the sea'));
+
+    expect(services.aiRequests.last['events'], hasLength(2));
+
+    step('keep the journal when the AI is not available');
+    services.aiReply = null;
+    await tap(tester, find.text('Regenerate Journal'));
+    await waitFor(tester, find.textContaining('The AI is not available'));
     expect((await journal.get())['content'], contains('A day by the sea'));
 
     step('keep the journal when the new one is cut off');

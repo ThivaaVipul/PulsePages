@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
-import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:photo_view/photo_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:pulsepages/constants/constants.dart';
+import 'package:pulsepages/services/backend_service.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
 import 'edit_journal_page.dart';
 
@@ -519,18 +518,7 @@ class _JournalPageState extends State<JournalPage> {
               .map((event) => event['imageUrl'] as String)
               .toList();
 
-      final eventSummaries = events
-          .map((event) {
-            return """
-**Event Description:** ${event['description']}
-**Caption:** ${event['caption'] ?? 'No Caption'}
-**PlaceName:** ${event['placeName'] ?? 'No PlaceName'}
-**Address:** ${event['placeAddress'] ?? 'No Address'}
-""";
-          })
-          .join('\n\n');
-
-      if (eventSummaries.isEmpty) {
+      if (events.isEmpty) {
         if (mounted) {
           setState(() {
             _isLoading = false;
@@ -542,132 +530,55 @@ class _JournalPageState extends State<JournalPage> {
         return;
       }
 
-      const String apiUrl = "https://openrouter.ai/api/v1/chat/completions";
-      const String apiKey = Constants.chatApiKey;
+      final reply = await BackendService.generateJournal(events);
+      final String generatedJournalJson;
+      final quill.Document quillDocument;
 
-      final Map<String, dynamic> requestBody = {
-        "model": "minimax/minimax-m3:free",
-        "messages": [
-          {
-            "role": "user",
-            "content": """
-Generate a well-structured journal entry summarizing the following events for the day. Use rich text formatting (e.g., bold, italic, underline, strikethrough, headings, colors, lists, links) and organize the content into paragraphs. Include details about the events, emotions, and locations. Make it engaging and reflective.
-
-**IMPORTANT: Use actual Unicode emoji characters only.** Examples: 😊 🌳 🍕 🇫🇷 ❤️
-Do NOT use any emoji-like sequences that look like "ð«ð·" or other encoded/escaped forms. When including flag emojis like the French flag, write the actual character 🇫🇷 not a code.
-
-**Events:**
-$eventSummaries
-
-**Output Format:**
-Return the journal content as a JSON array compatible with Flutter Quill's Delta format. Example:
-[
-  {"insert": "Journal Title\\n", "attributes": {"header": 1, "color": "#007bff"}},
-  {"insert": "Today was a great day! 😊\\n"},
-  {"insert": "I visited ", "attributes": {"bold": true}},
-  {"insert": "Central Park 🌳", "attributes": {"italic": true, "color": "#28a745"}},
-  {"insert": " and had a wonderful time.\\n"},
-  {"insert": "Here are some highlights:\\n"},
-  {"insert": "• Ate delicious food 🍕 \\n", "attributes": {"list": "bullet"}},
-  {"insert": "• Took a long walk 🚶‍♂️ \\n", "attributes": {"list": "bullet"}},
-  {"insert": "• Met an old friend 👋 \\n", "attributes": {"list": "bullet"}},
-  {"insert": "\\n"},
-  {"insert": "Check out more about Central Park ", "attributes": {"italic": true}},
-  {"insert": "here", "attributes": {"link": "https://en.wikipedia.org/wiki/Central_Park"}},
-  {"insert": ".\\n"}
-]
-
-**Important Rules that you must STRICTLY obey:**
-- ABSOLUTELY NO MARKDOWN. Do NOT put asterisks (*), hashtags (#), or any styling symbols inside the "insert" text string.
-- You must use ONLY the "attributes" JSON object to apply bold, italic, or headings. 
-- Use ONLY actual Unicode emoji characters, not emoji codes or representations.
-- Use proper spacing and punctuation without raw markdown symbols.
-- Don't use random dates or locations.
-- If the placename or address mentioned as "No PlaceName" or "No Address" then don't add it in the journal.
-- Provide Reflections and Emotions about the events.
-- Ensure the journal is well-structured and easy to read.
-- Ensure at the end of the journal put a one line reflection about the day.
-- Return ONLY the raw JSON array. Do not include conversational text.
-- Ensure the last line ends with a newline character (\\n).
-- Ensure the last line ends with a newline character (\\n).
-""",
-          },
-        ],
-        "temperature": 0.7,
-        "max_tokens": 3000,
-      };
-
-      http.Response? response;
-      for (int i = 0; i < 3; i++) {
-        response = await http.post(
-          Uri.parse(apiUrl),
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer $apiKey",
-            "HTTP-Referer": "https://github.com/PulsePages",
-            "X-Title": "PulsePages App",
-          },
-          body: jsonEncode(requestBody),
-        );
-        if (response.statusCode == 200) break;
-        if (i < 2) await Future.delayed(const Duration(milliseconds: 1500));
-      }
-
-      if (response!.statusCode == 200) {
-        final responseData = jsonDecode(utf8.decode(response.bodyBytes));
-        final String generatedJournalJson;
-        final quill.Document quillDocument;
-
-        try {
-          final delta = parseJournalDelta(
-            responseData["choices"][0]["message"]["content"]?.toString(),
-          );
-          quillDocument = quill.Document.fromJson(delta);
-          generatedJournalJson = jsonEncode(delta);
-        } catch (e) {
-          // Don't save anything, so an existing journal is kept.
-          debugPrint('Could not read the generated journal: $e');
-          if (mounted) {
-            setState(() {
-              _isLoading = false;
-            });
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  "Couldn't generate the journal. Nothing was changed, please try again.",
-                ),
-              ),
-            );
-          }
-          return;
-        }
-
-        if (mounted) {
-          await _firestore
-              .collection('journals')
-              .doc(userId)
-              .collection(selectedDate)
-              .doc('journal')
-              .set({
-                'content': generatedJournalJson,
-                'createdAt': Timestamp.now(),
-                'events': events.map((event) => event['entryId']).toList(),
-              });
-        }
-
+      try {
+        final delta = parseJournalDelta(reply);
+        quillDocument = quill.Document.fromJson(delta);
+        generatedJournalJson = jsonEncode(delta);
+      } catch (e) {
+        // Don't save anything, so an existing journal is kept.
+        debugPrint('Could not read the generated journal: $e');
         if (mounted) {
           setState(() {
-            _quillController = quill.QuillController(
-              document: quillDocument,
-              selection: TextSelection.collapsed(offset: 0),
-              readOnly: true,
-            );
-            _generatedJournalJson = generatedJournalJson;
             _isLoading = false;
           });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                "Couldn't generate the journal. Nothing was changed, please try again.",
+              ),
+            ),
+          );
         }
-      } else {
-        throw Exception('Error generating journal: ${response.body}');
+        return;
+      }
+
+      if (mounted) {
+        await _firestore
+            .collection('journals')
+            .doc(userId)
+            .collection(selectedDate)
+            .doc('journal')
+            .set({
+              'content': generatedJournalJson,
+              'createdAt': Timestamp.now(),
+              'events': events.map((event) => event['entryId']).toList(),
+            });
+      }
+
+      if (mounted) {
+        setState(() {
+          _quillController = quill.QuillController(
+            document: quillDocument,
+            selection: TextSelection.collapsed(offset: 0),
+            readOnly: true,
+          );
+          _generatedJournalJson = generatedJournalJson;
+          _isLoading = false;
+        });
       }
     } catch (e) {
       if (mounted) {

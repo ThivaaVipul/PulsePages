@@ -1,13 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator_platform_interface/geolocator_platform_interface.dart';
 import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
+import 'package:pulsepages/services/backend_service.dart';
 
-/// Stands in for Cloudinary, OpenRouter and OpenStreetMap.
+/// Stands in for the backend, Cloudinary and OpenStreetMap.
 ///
 /// Requests to those hosts are sent to a server inside the test, everything
 /// else still uses the network.
@@ -22,11 +24,18 @@ class FakeServices extends HttpOverrides {
     return FakeServices._(server, photo.buffer.asUint8List());
   }
 
-  static const _hosts = {
+  static final _hosts = {
+    Uri.parse(BackendService.url).host,
     'api.cloudinary.com',
     'res.cloudinary.com',
-    'openrouter.ai',
     'nominatim.openstreetmap.org',
+  };
+
+  static const _backendPaths = {
+    '/images/sign',
+    '/images/delete',
+    '/caption',
+    '/journal',
   };
 
   final HttpServer _server;
@@ -35,6 +44,9 @@ class FakeServices extends HttpOverrides {
   /// What was uploaded to and deleted from Cloudinary, in order.
   final List<String> imageLog = [];
   int _uploads = 0;
+
+  /// What the app sent to the backend for captions and journals.
+  final List<Map<String, dynamic>> aiRequests = [];
 
   bool uploadsWork = true;
 
@@ -59,9 +71,19 @@ class FakeServices extends HttpOverrides {
     final path = request.uri.path;
     final response = request.response;
 
-    if (path.endsWith('/image/upload') && request.method == 'POST') {
+    if (_backendPaths.contains(path)) {
+      final token = request.headers.value('authorization') ?? '';
+      if (!token.startsWith('Bearer ey')) {
+        response.statusCode = HttpStatus.unauthorized;
+        _json(response, {'error': 'Log in first'});
+      } else {
+        _backend(path, jsonDecode(utf8.decode(body)), response);
+      }
+    } else if (path.endsWith('/image/upload') && request.method == 'POST') {
       if (uploadsWork) {
-        final id = 'pulsepages_images/photo${++_uploads}';
+        final id = RegExp(
+          r'pulsepages_images/\w+/photo\d+',
+        ).stringMatch(latin1.decode(body));
         imageLog.add('upload $id');
         _json(response, {
           'secure_url':
@@ -70,21 +92,9 @@ class FakeServices extends HttpOverrides {
       } else {
         response.statusCode = HttpStatus.internalServerError;
       }
-    } else if (path.endsWith('/image/destroy')) {
-      final form = Uri.splitQueryString(utf8.decode(body));
-      imageLog.add('delete ${form['public_id']}');
-      _json(response, {'result': 'ok'});
     } else if (path.endsWith('.png')) {
       response.headers.contentType = ContentType('image', 'png');
       response.add(photo);
-    } else if (path.endsWith('/chat/completions') && aiReply != null) {
-      _json(response, {
-        'choices': [
-          {
-            'message': {'content': aiReply},
-          },
-        ],
-      });
     } else if (path == '/reverse') {
       _json(response, {
         'display_name': 'Beach Road, Galle, Sri Lanka',
@@ -94,6 +104,32 @@ class FakeServices extends HttpOverrides {
       response.statusCode = HttpStatus.serviceUnavailable;
     }
     await response.close();
+  }
+
+  void _backend(String path, Map<String, dynamic> body, HttpResponse response) {
+    aiRequests.addAll([if (path == '/caption' || path == '/journal') body]);
+    switch (path) {
+      case '/images/sign':
+        final user = FirebaseAuth.instance.currentUser!.uid;
+        _json(response, {
+          'url': 'https://api.cloudinary.com/v1_1/placeholder/image/upload',
+          'fields': {
+            'public_id': 'pulsepages_images/$user/photo${++_uploads}',
+            'signature': 'placeholder',
+          },
+        });
+      case '/images/delete':
+        final id = (body['imageUrl'] as String).split('/v1/').last;
+        imageLog.add('delete ${id.replaceAll('.png', '')}');
+        _json(response, {'deleted': true});
+      case _ when aiReply == null:
+        response.statusCode = HttpStatus.badGateway;
+        _json(response, {'error': 'The AI is not available right now'});
+      case '/caption':
+        _json(response, {'caption': aiReply});
+      case '/journal':
+        _json(response, {'journal': aiReply});
+    }
   }
 
   void _json(HttpResponse response, Object data) {
