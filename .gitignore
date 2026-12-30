@@ -52,3 +52,8 @@ lib/constants/
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Backend
+node_modules/
+.wrangler/
+.dev.vars

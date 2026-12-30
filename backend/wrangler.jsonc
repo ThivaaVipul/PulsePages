@@ -1,0 +1,15 @@
+{
+  // Must match the name of the Worker in the Cloudflare dashboard.
+  "name": "pulsepages",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "1001",
+      // Per user. A caption or journal is one request.
+      "simple": { "limit": 20, "period": 60 }
+    }
+  ]
+}
