@@ -95,7 +95,8 @@ jobs:
         run: |
           version=0.0.0
           if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
-          flutter build apk --release --no-pub --build-name "$version" --build-number "$GITHUB_RUN_NUMBER"
+          # No --no-pub here: it would keep the test-only plugins in the release build.
+          flutter build apk --release --build-name "$version" --build-number "$GITHUB_RUN_NUMBER"
           cp build/app/outputs/flutter-apk/app-release.apk "PulsePages-$version.apk"
 
       - name: Check the signature
