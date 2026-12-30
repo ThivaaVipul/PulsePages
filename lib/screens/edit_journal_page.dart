@@ -5,7 +5,10 @@ import 'package:flutter_quill/flutter_quill.dart' as quill;
 class EditJournalPage extends StatefulWidget {
   final String title;
   final String contentJson;
-  final Function(String updatedContentJson) onSave;
+
+  /// Saves the journal. Completes with false if the save is only queued on the
+  /// device because there is no connection.
+  final Future<bool> Function(String updatedContentJson) onSave;
 
   const EditJournalPage({
     super.key,
@@ -120,18 +123,20 @@ class _EditJournalPageState extends State<EditJournalPage> {
     });
 
     try {
-      await Future.delayed(Duration(seconds: 2));
-
       final updatedContentJson = jsonEncode(
         _controller.document.toDelta().toJson(),
       );
 
-      widget.onSave(updatedContentJson);
+      final synced = await widget.onSave(updatedContentJson);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Journal saved successfully!'),
+            content: Text(
+              synced
+                  ? 'Journal saved successfully!'
+                  : "You're offline. Your journal will sync when you reconnect.",
+            ),
             backgroundColor: Colors.green,
           ),
         );

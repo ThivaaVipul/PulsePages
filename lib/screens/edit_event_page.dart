@@ -177,13 +177,10 @@ class _EditEventPageState extends State<EditEventPage> {
       final userId = _auth.currentUser?.uid;
       final todayDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
 
-      String? imageUrl = widget.eventData['imageUrl'];
+      final String? oldImageUrl = widget.eventData['imageUrl'];
+      String? imageUrl = oldImageUrl;
 
       if (_newImage != null) {
-        if (imageUrl != null) {
-          await _deleteImageFromCloudinary(imageUrl);
-        }
-
         imageUrl = await CloudinaryService.uploadImage(_newImage!);
       }
 
@@ -199,6 +196,11 @@ class _EditEventPageState extends State<EditEventPage> {
             'placeAddress': _placeAddressController.text,
             'imageUrl': imageUrl,
           });
+
+      // Only remove the old image once the event points to the new one.
+      if (_newImage != null && oldImageUrl != null) {
+        await _deleteImageFromCloudinary(oldImageUrl);
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
