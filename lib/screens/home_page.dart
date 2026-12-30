@@ -1,36 +1,36 @@
 import 'package:flutter/material.dart';
-import 'package:pulsepages/screens/today_page.dart';
+import 'package:pulsepages/components/navbar.dart';
 import 'package:pulsepages/screens/journal_page.dart';
 import 'package:pulsepages/screens/profile_page.dart';
-import 'package:pulsepages/components/navbar.dart';
+import 'package:pulsepages/screens/today_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
   @override
-  // ignore: library_private_types_in_public_api
-  _HomePageState createState() => _HomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
+  bool _writeJournal = false;
 
-  final List<Widget> _pages = [TodayPage(), JournalPage(), ProfilePage()];
-
-  void _onItemTapped(int index) {
+  void _open(int index, {bool writeJournal = false}) {
     setState(() {
       _selectedIndex = index;
+      _writeJournal = writeJournal;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_selectedIndex],
-      bottomNavigationBar: Navbar(
-        currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
-      ),
+      body: switch (_selectedIndex) {
+        0 => TodayPage(onWriteJournal: () => _open(1, writeJournal: true)),
+        1 => JournalPage(writeToday: _writeJournal),
+        _ => const ProfilePage(),
+      },
+      bottomNavigationBar: Navbar(currentIndex: _selectedIndex, onTap: _open),
     );
   }
 }

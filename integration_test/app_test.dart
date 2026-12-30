@@ -70,7 +70,7 @@ void main() {
 
     step('sign in with Google');
     await tap(tester, find.text('Continue with Google'));
-    await waitFor(tester, find.text('Add an Event'));
+    await waitFor(tester, find.text('Nothing saved yet today'));
 
     final user = FirebaseAuth.instance.currentUser!;
     final folder = 'pulsepages_images/${user.uid}';
@@ -97,19 +97,22 @@ void main() {
       ),
     );
 
-    step('create an event with a photo');
+    step('add an event with a photo and a place');
     services.aiReply = 'Fresh crab by the sea.';
-    await tap(tester, find.text('Add an Event'));
-    await enterDescription(tester, 'Lunch at the beach');
-    await tap(tester, find.text('Tap to add a photo'));
+    await enterText(tester, composer, 'Lunch at the beach');
+    await tap(tester, find.byTooltip('Add a photo'));
     await tap(tester, find.text('Choose from gallery'));
-    await waitFor(tester, find.byType(Image));
-    await tap(tester, find.widgetWithText(ElevatedButton, 'Create Event'));
+    await waitFor(tester, find.byTooltip('Remove photo'));
+    expect(services.placeLookups, 0);
+    await tap(tester, find.text('Add place'));
+    await waitFor(tester, find.text('Beach Road, Galle'));
+    await tap(tester, find.byTooltip('Add event'));
     await waitFor(tester, find.text('Fresh crab by the sea.'));
 
     var event = (await events.get()).docs.single;
     expect(event['description'], 'Lunch at the beach');
     expect(event['placeName'], 'Beach Road, Galle');
+    expect(event['location'], containsPair('latitude', 6.03));
     expect(event['imageUrl'], endsWith('/$folder/photo1.png'));
 
     expect(services.aiRequests.single, {
@@ -119,7 +122,7 @@ void main() {
     });
 
     step('replace the photo');
-    await tap(tester, find.byTooltip('Edit Event'));
+    await tap(tester, find.text('Lunch at the beach'));
     await tap(tester, find.text('Change Image'));
     await tap(tester, find.text('Choose from gallery'));
     await tap(tester, find.text('Save'));
@@ -127,6 +130,7 @@ void main() {
 
     event = (await events.get()).docs.single;
     expect(event['imageUrl'], endsWith('/$folder/photo2.png'));
+    expect(event['caption'], 'Fresh crab by the sea.');
     expect(services.imageLog, [
       'upload $folder/photo1',
       'upload $folder/photo2',
@@ -135,7 +139,7 @@ void main() {
 
     step('keep the old photo when the upload fails');
     services.uploadsWork = false;
-    await tap(tester, find.byTooltip('Edit Event'));
+    await tap(tester, find.text('Lunch at the beach'));
     await tap(tester, find.text('Change Image'));
     await tap(tester, find.text('Choose from gallery'));
     await tap(tester, find.text('Save'));
@@ -145,37 +149,42 @@ void main() {
     expect(event['imageUrl'], endsWith('/$folder/photo2.png'));
     expect(services.imageLog, hasLength(3));
 
-    step('save an event without its place when the AI caption fails');
-    services.aiReply = null;
-    final lookups = services.placeLookups;
-    await tap(tester, find.byType(FloatingActionButton));
-    // Turn the location off after the place was found.
-    await waitUntil(
-      tester,
-      () async => services.placeLookups > lookups,
-      what: 'the place',
-    );
-    await tester.pump(const Duration(seconds: 1));
-    await tap(tester, find.byType(Checkbox));
-    await enterDescription(tester, 'Evening walk');
-    await tap(tester, find.widgetWithText(ElevatedButton, 'Create Event'));
-    await waitFor(tester, find.textContaining('the AI caption failed'));
+    step('keep a new event when its photo fails to upload');
+    await enterText(tester, composer, 'Evening walk');
+    await tap(tester, find.byTooltip('Add a photo'));
+    await tap(tester, find.text('Choose from gallery'));
+    await tap(tester, find.byTooltip('Add event'));
+    await waitFor(tester, find.textContaining("Couldn't upload the photo"));
+    expect((await events.get()).docs, hasLength(1));
 
-    final walk =
+    step('save it without a photo or place when the AI caption fails');
+    services.aiReply = null;
+    await tap(tester, find.byTooltip('Remove photo'));
+    await tap(tester, find.byTooltip('Add event'));
+    await waitFor(tester, find.text("Caption didn't load."));
+
+    Future<DocumentSnapshot> walk() async =>
         (await events.where('description', isEqualTo: 'Evening walk').get())
             .docs
             .single;
-    expect(walk['caption'], isNull);
-    expect(walk['location'], isNull);
-    expect(walk['placeName'], isNull);
-    expect(walk['placeAddress'], isNull);
+    final saved = await walk();
+    expect(saved['caption'], isNull);
+    expect(saved['location'], isNull);
+    expect(saved['placeName'], isNull);
+    expect(saved['placeAddress'], isNull);
     expect(services.aiRequests.last['description'], 'Evening walk');
     expect(services.aiRequests.last['placeName'], isNull);
+    expect(services.placeLookups, 1);
 
-    step('generate a journal');
+    step('try the caption again');
+    services.aiReply = 'A slow walk home.';
+    await tap(tester, find.text('Try again'));
+    await waitFor(tester, find.text('A slow walk home.'));
+    expect((await walk())['caption'], 'A slow walk home.');
+
+    step('write a journal');
     services.aiReply = journalReply('A day by the sea');
-    await tap(tester, find.text('Journal'));
-    await tap(tester, find.text("Generate Today's Journal"));
+    await tap(tester, find.text('Write my journal'));
     await waitFor(tester, find.text('Regenerate Journal'));
     expect((await journal.get())['content'], contains('A day by the sea'));
 
@@ -209,6 +218,14 @@ void main() {
     await waitFor(tester, find.text('Journal saved successfully!'));
     expect((await journal.get()).data(), contains('updatedAt'));
 
+    step("open today's journal without writing it again");
+    final requests = services.aiRequests.length;
+    await tap(tester, find.text('Today'));
+    await tap(tester, find.text('Write my journal'));
+    await waitFor(tester, find.text('Regenerate Journal'));
+    expect(services.aiRequests, hasLength(requests));
+    expect((await journal.get()).data(), contains('updatedAt'));
+
     step('ask before deleting the journal');
     await tap(tester, find.text('Delete Journal'));
     await tap(tester, find.text('Cancel'));
@@ -235,7 +252,7 @@ void main() {
       'timestamp': Timestamp.now(),
     });
     await openEvent(tester, lateEvent);
-    await enterDescription(tester, 'Last train');
+    await enterText(tester, field('Event Description'), 'Last train');
     await tap(tester, find.text('Save'));
     await waitFor(tester, find.text('Event updated successfully!'));
     expect((await lateEvent.get())['description'], 'Last train');
@@ -260,12 +277,12 @@ void main() {
     app.main();
 
     await tap(tester, find.text('Sign up'));
-    await enterText(tester, 'Username', 'Nila');
-    await enterText(tester, 'Email', 'nila@example.com');
-    await enterText(tester, 'Password', 'a-test-password');
-    await enterText(tester, 'Confirm Password', 'a-test-password');
+    await enterText(tester, field('Username'), 'Nila');
+    await enterText(tester, field('Email'), 'nila@example.com');
+    await enterText(tester, field('Password'), 'a-test-password');
+    await enterText(tester, field('Confirm Password'), 'a-test-password');
     await tap(tester, find.widgetWithText(ElevatedButton, 'Sign up'));
-    await waitFor(tester, find.text('Add an Event'));
+    await waitFor(tester, find.text('Nothing saved yet today'));
 
     await tap(tester, find.text('Profile'));
     await waitFor(tester, find.text('Nila'));
@@ -335,11 +352,12 @@ Future<void> openEvent(WidgetTester tester, DocumentReference event) async {
   );
 }
 
-Future<void> enterDescription(WidgetTester tester, String text) =>
-    enterText(tester, 'Event Description', text);
+/// The line for adding an event, the only text field on the Today screen.
+final composer = find.byType(TextField);
 
-Future<void> enterText(WidgetTester tester, String label, String text) async {
-  final field = find.widgetWithText(TextField, label);
+Finder field(String label) => find.widgetWithText(TextField, label);
+
+Future<void> enterText(WidgetTester tester, Finder field, String text) async {
   await waitFor(tester, field);
   await tester.pump(const Duration(milliseconds: 600));
 
@@ -350,7 +368,7 @@ Future<void> enterText(WidgetTester tester, String label, String text) async {
     await tester.enterText(field, text);
     await tester.pump(const Duration(seconds: 1));
     if (controller.text == text) return true;
-    debugPrint('"$label" went back to "${controller.text}", typing it again');
+    debugPrint('Back to "${controller.text}", typing "$text" again');
     return false;
-  }, what: '"$text" in "$label"');
+  }, what: '"$text" in the field');
 }
