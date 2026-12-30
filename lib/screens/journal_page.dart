@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,6 +11,7 @@ import 'package:photo_view/photo_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:pulsepages/constants/constants.dart';
+import 'package:pulsepages/utils/journal_utils.dart';
 import 'edit_journal_page.dart';
 
 class JournalPage extends StatefulWidget {
@@ -133,15 +136,22 @@ class _JournalPageState extends State<JournalPage> {
                           contentJson: _generatedJournalJson!,
                           onSave: (updatedContentJson) async {
                             // Save the updated content to Firestore
-                            await _firestore
-                                .collection('journals')
-                                .doc(userId)
-                                .collection(selectedDate)
-                                .doc('journal')
-                                .update({
-                                  'content': updatedContentJson,
-                                  'updatedAt': Timestamp.now(),
-                                });
+                            var synced = true;
+                            try {
+                              await _firestore
+                                  .collection('journals')
+                                  .doc(userId)
+                                  .collection(selectedDate)
+                                  .doc('journal')
+                                  .update({
+                                    'content': updatedContentJson,
+                                    'updatedAt': Timestamp.now(),
+                                  })
+                                  .timeout(const Duration(seconds: 10));
+                            } on TimeoutException {
+                              // Firestore keeps the write and syncs it later.
+                              synced = false;
+                            }
 
                             if (mounted) {
                               setState(() {
@@ -155,6 +165,7 @@ class _JournalPageState extends State<JournalPage> {
                                 );
                               });
                             }
+                            return synced;
                           },
                         ),
                   ),
@@ -312,10 +323,10 @@ class _JournalPageState extends State<JournalPage> {
         onChanged: (String? newValue) {
           if (newValue != null) {
             final monthIndex = months.indexOf(newValue) + 1;
-            final newDate = DateTime(
-              _selectedDate.year,
+            final newDate = dateForMonth(
+              _selectedDate,
               monthIndex,
-              _selectedDate.day,
+              DateTime.now(),
             );
             setState(() {
               _selectedDate = newDate;
@@ -583,7 +594,7 @@ Return the journal content as a JSON array compatible with Flutter Quill's Delta
           },
         ],
         "temperature": 0.7,
-        "max_tokens": 1000,
+        "max_tokens": 3000,
       };
 
       http.Response? response;
@@ -604,105 +615,56 @@ Return the journal content as a JSON array compatible with Flutter Quill's Delta
 
       if (response!.statusCode == 200) {
         final responseData = jsonDecode(utf8.decode(response.bodyBytes));
-        var generatedJournalJson =
-            responseData["choices"][0]["message"]["content"]?.trim() ??
-            jsonEncode([
-              {"insert": "No journal generated.\\n"},
-            ]);
-
-        int startIndex = generatedJournalJson.indexOf('[');
-        int endIndex = generatedJournalJson.lastIndexOf(']');
-        if (startIndex != -1 && endIndex != -1 && endIndex > startIndex) {
-          generatedJournalJson = generatedJournalJson.substring(
-            startIndex,
-            endIndex + 1,
-          );
-        }
+        final String generatedJournalJson;
+        final quill.Document quillDocument;
 
         try {
-          final parsedJson = jsonDecode(generatedJournalJson);
-
-          if (parsedJson is! List) {
-            throw FormatException(
-              "Invalid JSON format: Expected a JSON array.",
-            );
-          }
-
-          for (var item in parsedJson) {
-            if (item.containsKey("insert") && item["insert"] is String) {}
-          }
-
-          if (parsedJson.isNotEmpty) {
-            final lastLine = parsedJson.last["insert"] as String?;
-            if (lastLine != null && !lastLine.endsWith('\n')) {
-              parsedJson.last["insert"] = "$lastLine\n";
-              generatedJournalJson = jsonEncode(parsedJson);
-            }
-          }
-
-          final quillDocument = quill.Document.fromJson(parsedJson);
-
-          if (mounted) {
-            setState(() {
-              _quillController = quill.QuillController(
-                document: quillDocument,
-                selection: TextSelection.collapsed(offset: 0),
-                readOnly: true,
-              );
-              _generatedJournalJson = generatedJournalJson;
-              _isLoading = false;
-            });
-
-            await _firestore
-                .collection('journals')
-                .doc(userId)
-                .collection(selectedDate)
-                .doc('journal')
-                .set({
-                  'content': generatedJournalJson,
-                  'createdAt': Timestamp.now(),
-                  'events': events.map((event) => event['entryId']).toList(),
-                });
-          }
-        } catch (e) {
-          final fallbackJson = jsonEncode([
-            {"insert": "Journal entry with emoji issue. Please regenerate.\n"},
-          ]);
-
-          final quillDocument = quill.Document.fromJson(
-            jsonDecode(fallbackJson),
+          final delta = parseJournalDelta(
+            responseData["choices"][0]["message"]["content"]?.toString(),
           );
-
+          quillDocument = quill.Document.fromJson(delta);
+          generatedJournalJson = jsonEncode(delta);
+        } catch (e) {
+          // Don't save anything, so an existing journal is kept.
+          debugPrint('Could not read the generated journal: $e');
           if (mounted) {
             setState(() {
-              _quillController = quill.QuillController(
-                document: quillDocument,
-                selection: TextSelection.collapsed(offset: 0),
-                readOnly: true,
-              );
-              _generatedJournalJson = fallbackJson;
               _isLoading = false;
             });
-
-            await _firestore
-                .collection('journals')
-                .doc(userId)
-                .collection(selectedDate)
-                .doc('journal')
-                .set({
-                  'content': fallbackJson,
-                  'createdAt': Timestamp.now(),
-                  'events': events.map((event) => event['entryId']).toList(),
-                });
-
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'Error with journal formatting. Please try regenerating.',
+                  "Couldn't generate the journal. Nothing was changed, please try again.",
                 ),
               ),
             );
           }
+          return;
+        }
+
+        if (mounted) {
+          await _firestore
+              .collection('journals')
+              .doc(userId)
+              .collection(selectedDate)
+              .doc('journal')
+              .set({
+                'content': generatedJournalJson,
+                'createdAt': Timestamp.now(),
+                'events': events.map((event) => event['entryId']).toList(),
+              });
+        }
+
+        if (mounted) {
+          setState(() {
+            _quillController = quill.QuillController(
+              document: quillDocument,
+              selection: TextSelection.collapsed(offset: 0),
+              readOnly: true,
+            );
+            _generatedJournalJson = generatedJournalJson;
+            _isLoading = false;
+          });
         }
       } else {
         throw Exception('Error generating journal: ${response.body}');

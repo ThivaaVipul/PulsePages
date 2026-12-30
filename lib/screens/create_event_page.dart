@@ -362,13 +362,20 @@ class _CreateEventPageState extends State<CreateEventPage> {
 
     try {
       String? imageUrl;
-      String caption;
+      String? caption;
 
       if (_image != null) {
         imageUrl = await CloudinaryService.uploadImage(_image!);
-        caption = await _generateCaptionFromImage(_image!);
-      } else {
-        caption = await _generateCaptionFromDescription(_description);
+      }
+
+      try {
+        caption =
+            _image != null
+                ? await _generateCaptionFromImage(_image!)
+                : await _generateCaptionFromDescription(_description);
+      } catch (e) {
+        // Still save the event. A caption can be added by editing it.
+        debugPrint('Caption generation failed: $e');
       }
 
       final userId = _auth.currentUser?.uid ?? "guest";
@@ -402,7 +409,11 @@ class _CreateEventPageState extends State<CreateEventPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Event created successfully!'),
+          content: Text(
+            caption != null
+                ? 'Event created successfully!'
+                : 'Event saved, but the AI caption failed. You can add one by editing the event.',
+          ),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
