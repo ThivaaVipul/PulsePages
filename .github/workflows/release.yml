@@ -1,6 +1,8 @@
 name: Release
 
-# Push a tag like v1.0.1 to build a signed APK and attach it to a draft release.
+# Builds a signed APK and attaches it to a draft release. To start it, open this
+# workflow under Actions on GitHub and choose "Run workflow", or push a tag like
+# v1.0.1.
 # The draft is only visible to people with write access until it's published.
 #
 # Needs these repository secrets:
@@ -14,6 +16,11 @@ name: Release
 # Pull requests that touch the build only check that it works, with placeholder
 # config and a throwaway key. They don't use any secrets or create a release.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version number, like 1.0.1
+        required: true
   push:
     tags: ["v*"]
   pull_request:
@@ -42,8 +49,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check the version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch) version="${INPUT_VERSION#v}" ;;
+            push) version="${GITHUB_REF_NAME#v}" ;;
+            *) version=0.0.0 ;;
+          esac
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version must look like 1.0.1"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
       - name: Write config from secrets
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           CONSTANTS_DART: ${{ secrets.CONSTANTS_DART }}
@@ -89,15 +111,13 @@ jobs:
 
       - name: Build APK
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || 'placeholder' }}
-          ANDROID_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_ALIAS || 'placeholder' }}
-          ANDROID_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_PASSWORD || 'placeholder' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || 'placeholder' }}
+          ANDROID_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || 'placeholder' }}
+          ANDROID_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || 'placeholder' }}
         run: |
-          version=0.0.0
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
           # No --no-pub here: it would keep the test-only plugins in the release build.
-          flutter build apk --release --build-name "$version" --build-number "$GITHUB_RUN_NUMBER"
-          cp build/app/outputs/flutter-apk/app-release.apk "PulsePages-$version.apk"
+          flutter build apk --release --build-name "$VERSION" --build-number "$GITHUB_RUN_NUMBER"
+          cp build/app/outputs/flutter-apk/app-release.apk "PulsePages-$VERSION.apk"
 
       - name: Check the signature
         run: |
@@ -107,7 +127,8 @@ jobs:
           ! grep -q 'CN=Android Debug' certs.txt
 
       - name: Create draft release
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" PulsePages-*.apk --draft --verify-tag --generate-notes
+        # Without an existing tag, GitHub creates it when the draft is published.
+        run: gh release create "v$VERSION" PulsePages-*.apk --draft --target "$GITHUB_SHA" --generate-notes
