@@ -72,6 +72,11 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
+  # Replaced with fakes in integration_test.
+  geolocator_platform_interface: ^4.3.0
+  google_sign_in_platform_interface: ^3.1.0
+  image_picker_platform_interface: ^2.11.1
+  permission_handler_platform_interface: ^4.4.0
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

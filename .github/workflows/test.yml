@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21 # Needed by the Firebase emulators.
           cache: gradle
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -50,6 +50,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       # Built before the emulator starts, so they don't compete for memory.
       - run: flutter build apk --debug --no-pub --target-platform android-x64 --target integration_test/app_test.dart
+      - run: npm install --global firebase-tools@15.40.0
       - name: Allow hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -59,5 +60,6 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: flutter test --no-pub integration_test -d emulator-5554
+          script: firebase emulators:exec --config firebase.emulators.json --project demo-pulsepages --only auth,firestore "flutter test --no-pub integration_test/app_test.dart -d emulator-5554"

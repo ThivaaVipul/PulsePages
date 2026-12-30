@@ -18,8 +18,8 @@ cat > android/app/google-services.json <<'JSON'
 {
   "project_info": {
     "project_number": "123456789012",
-    "project_id": "pulsepages-placeholder",
-    "storage_bucket": "pulsepages-placeholder.appspot.com"
+    "project_id": "demo-pulsepages",
+    "storage_bucket": "demo-pulsepages.appspot.com"
   },
   "client": [
     {
