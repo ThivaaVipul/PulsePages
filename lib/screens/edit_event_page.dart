@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:photo_view/photo_view.dart';
 import 'dart:io';
+import 'package:pulsepages/components/comic_button.dart';
 import 'package:pulsepages/components/confirm.dart';
+import 'package:pulsepages/components/edit_layout.dart';
+import 'package:pulsepages/components/event_print.dart';
 import 'package:pulsepages/components/pick_photo.dart';
+import 'package:pulsepages/components/print_card.dart';
 import 'package:pulsepages/components/show_message.dart';
+import 'package:pulsepages/models/day_event.dart';
 import 'package:pulsepages/services/backend_service.dart';
 import 'package:pulsepages/theme.dart';
 
@@ -162,50 +167,36 @@ class _EditEventPageState extends State<EditEventPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: paperTheme,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text(
-            'Edit event',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-          scrolledUnderElevation: 0,
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: FilledButton(
-                onPressed: _isLoading ? null : updateEvent,
-                child: Text(_isLoading ? 'Saving…' : 'Save'),
-              ),
-            ),
-          ],
-        ),
-        body: AbsorbPointer(
-          absorbing: _isLoading,
-          child: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
-                children: [
-                  _buildPhoto(),
-                  _buildField('What happened', _descriptionController),
-                  _buildField('Caption', _captionController),
-                  _buildField('Place', _placeNameController),
-                  _buildField('Address', _placeAddressController),
-                  Center(
-                    child: TextButton(
-                      onPressed: deleteEvent,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.dangerOnPaper,
-                      ),
-                      child: const Text('Delete event'),
+    return EditLayout(
+      title: 'Edit event',
+      isSaving: _isLoading,
+      onSave: updateEvent,
+      child: AbsorbPointer(
+        absorbing: _isLoading,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: PrintCard(
+            hasTape: true,
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                _buildPhoto(),
+                _buildField('What happened', _descriptionController),
+                _buildField('Caption', _captionController),
+                _buildField('Place', _placeNameController),
+                _buildField('Address', _placeAddressController),
+                Center(
+                  child: TextButton(
+                    onPressed: deleteEvent,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.danger,
                     ),
+                    child: const Text('Delete event'),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -223,46 +214,45 @@ class _EditEventPageState extends State<EditEventPage> {
       );
 
   Widget _buildPhoto() {
-    final String? imageUrl = widget.eventData['imageUrl'];
+    final data = widget.eventData;
+    final String? imageUrl = data['imageUrl'];
     final newImage = _newImage;
-    if (newImage == null && imageUrl == null) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: _changePhoto,
-          icon: const Icon(Icons.photo_camera_outlined, size: 20),
-          label: const Text('Add photo'),
-        ),
-      );
-    }
+    final hasPhoto = newImage != null || imageUrl != null;
+
     return Stack(
       alignment: Alignment.bottomRight,
       children: [
         GestureDetector(
-          onTap: () => _showFullImage(newImage?.path ?? imageUrl!),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image(
-              image:
-                  newImage != null
-                      ? FileImage(newImage)
-                      : NetworkImage(imageUrl!) as ImageProvider,
-              width: double.infinity,
-              height: 200,
-              fit: BoxFit.cover,
-              errorBuilder:
-                  (context, error, stack) => const SizedBox(
-                    height: 200,
-                    child: ColoredBox(color: AppColors.paperField),
-                  ),
-            ),
+          onTap:
+              hasPhoto
+                  ? () => _showFullImage(newImage?.path ?? imageUrl!)
+                  : null,
+          child: AspectRatio(
+            aspectRatio: 1.5,
+            child:
+                newImage != null
+                    ? Image.file(newImage, fit: BoxFit.cover)
+                    : EventPicture(
+                      event: DayEvent(
+                        id: widget.eventRef.id,
+                        description: data['description'] ?? '',
+                        time:
+                            (data['timestamp'] as Timestamp?)?.toDate() ??
+                            DateTime.now(),
+                        imageUrl: imageUrl,
+                        picture: data['picture'],
+                      ),
+                      index: 0,
+                      alignment: const Alignment(0, -0.7),
+                    ),
           ),
         ),
         Padding(
           padding: const EdgeInsets.all(8),
-          child: FilledButton(
+          child: ComicButton(
+            hasPhoto ? 'Change photo' : 'Add photo',
             onPressed: _changePhoto,
-            child: const Text('Change photo'),
+            icon: const Icon(Icons.photo_camera_outlined, size: 20),
           ),
         ),
       ],

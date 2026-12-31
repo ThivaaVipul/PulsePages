@@ -1,5 +1,6 @@
 import { HttpError } from './http_error.js';
 import { fetchSmallImage } from './images.js';
+import { PICTURES } from './pictures.js';
 
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 
@@ -9,17 +10,25 @@ const CAPTION_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemin
 const JOURNAL_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const MAX_EVENTS = 50;
 
-const CAPTION_RULES = `You write captions for a private diary app. The user says what happened, and you write the one line that goes under it.
+const CAPTION_RULES = `You turn moments of a private diary into comic panels. The user says what happened, and you answer with exactly three lines:
 
-Rules:
-- One sentence, at most 12 words. Shorter is better.
+Caption: one sentence under the panel
+Sound: one sound word, like in a comic
+Picture: the name of the drawing that fits best
+
+Rules for the caption:
+- At most 12 words. Shorter is better.
 - Sound like the user talking to themselves. Plain, everyday words.
 - Don't repeat what they wrote. With a photo, pick one small thing you can see in it.
 - Only use what you are given. Never make up feelings, people, weather, sounds or reasons.
 - No emoji, hashtags, quotation marks or exclamation marks.
 - Write in the language of the user's text.
 
-Reply with the caption only.`;
+Rules for the sound:
+- One word of 3 to 8 letters from A to Z, no punctuation. For example: tea is Slurp, a walk by the sea is Whoosh, a fixed bug is Splat, typing is Clack.
+- It has to fit what happened. For something sad or serious, use a quiet one like Sigh or Hush.
+
+Choose the picture from: ${PICTURES.join(', ')}`;
 
 const JOURNAL_RULES = `You write the diary page of the user's day, as the user, from the events they saved.
 
@@ -49,8 +58,7 @@ export async function writeCaption(body, userId, env) {
       { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } },
     ];
   }
-  const caption = await askAi(CAPTION_MODELS, CAPTION_RULES, content, 1000, env);
-  return { caption: plain(caption.replace(/\s+/g, ' ')) };
+  return toPanel(await askAi(CAPTION_MODELS, CAPTION_RULES, content, 1000, env));
 }
 
 export async function writeJournal(body, _userId, env) {
@@ -70,6 +78,24 @@ export async function writeJournal(body, _userId, env) {
   );
   const page = await askAi(JOURNAL_MODELS, JOURNAL_RULES, events.join('\n\n'), 4000, env);
   return { journal: JSON.stringify(toDelta(page)) };
+}
+
+/** Reads the three lines. The sound and the picture are null if they can't be used. */
+function toPanel(reply) {
+  const parts = { caption: '', sound: '', picture: '' };
+  let current = 'caption';
+  for (const line of reply.split('\n')) {
+    const [, name, value] = line.match(/^[\s*#-]*(caption|sound|picture)[\s*]*:[\s*]*(.*)$/i) ?? [null, null, line];
+    if (name) current = name.toLowerCase();
+    parts[current] += ` ${value}`;
+  }
+  const sound = parts.sound.replace(/[\s!.*"]/g, '');
+  const picture = parts.picture.replace(/[^a-z]/gi, '').toLowerCase();
+  return {
+    caption: plain(parts.caption.replace(/\s+/g, ' ')),
+    sound: /^[a-z]{2,10}$/i.test(sound) ? sound : null,
+    picture: PICTURES.includes(picture) ? picture : null,
+  };
 }
 
 /** Turns the page into the format of the app's editor (a Quill delta). */

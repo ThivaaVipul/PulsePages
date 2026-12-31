@@ -70,7 +70,7 @@ void main() {
 
     step('sign in with Google');
     await tap(tester, find.text('Continue with Google'));
-    await waitFor(tester, find.text('Nothing saved yet today'));
+    await waitFor(tester, find.text('Nothing here yet'));
 
     final user = FirebaseAuth.instance.currentUser!;
     final folder = 'pulsepages_images/${user.uid}';
@@ -112,6 +112,9 @@ void main() {
     var event = (await events.get()).docs.single;
     expect(event['description'], 'Lunch at the beach');
     expect(event['placeName'], 'Beach Road, Galle');
+    expect(event['sound'], 'Crunch');
+    expect(event['picture'], 'seafood');
+    expect(find.text('Crunch!'), findsOneWidget);
     expect(event['location'], containsPair('latitude', 6.03));
     expect(event['imageUrl'], endsWith('/$folder/photo1.png'));
 
@@ -163,7 +166,7 @@ void main() {
     services.aiReply = null;
     await tap(tester, find.byTooltip('Remove photo'));
     await tap(tester, find.byTooltip('Add event'));
-    await waitFor(tester, find.text("Caption didn't load."));
+    await waitFor(tester, find.text('Try the AI again'));
 
     Future<DocumentSnapshot> walk() async =>
         (await events.where('description', isEqualTo: 'Evening walk').get())
@@ -180,13 +183,13 @@ void main() {
 
     step('try the caption again');
     services.aiReply = 'A slow walk home.';
-    await tap(tester, find.text('Try again'));
+    await tap(tester, find.text('Try the AI again'));
     await waitFor(tester, find.text('A slow walk home.'));
     expect((await walk())['caption'], 'A slow walk home.');
 
     step('write a journal');
     services.aiReply = journalReply('A day by the sea');
-    await tap(tester, find.text('Write my journal'));
+    await tap(tester, find.text('Write journal'));
     await waitFor(tester, find.text('Write again'));
     expect((await journal.get())['content'], contains('A day by the sea'));
 
@@ -229,7 +232,7 @@ void main() {
     step("open today's journal without writing it again");
     final requests = services.aiRequests.length;
     await tap(tester, find.text('Today'));
-    await tap(tester, find.text('Write my journal'));
+    await tap(tester, find.text('Write journal'));
     await waitFor(tester, find.text('Write again'));
     expect(services.aiRequests, hasLength(requests));
     expect((await journal.get()).data(), contains('updatedAt'));
@@ -290,7 +293,7 @@ void main() {
     await enterText(tester, field('Password'), 'a-test-password');
     await enterText(tester, field('Password again'), 'a-test-password');
     await tap(tester, find.widgetWithText(FilledButton, 'Sign up'));
-    await waitFor(tester, find.text('Nothing saved yet today'));
+    await waitFor(tester, find.text('Nothing here yet'));
 
     await tap(tester, find.text('Profile'));
     await waitFor(tester, find.text('Nila'));

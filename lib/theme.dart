@@ -1,127 +1,130 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  /// The stars, and what to tap next.
-  static const star = Color(0xFFFFD45E);
-
-  /// Text on white and yellow.
-  static const ink = Color(0xFF16213E);
-
-  /// For captions on the sky.
-  static const soft = Color(0xFFE9EEF8);
-
-  /// For times, places and other details on the sky.
-  static const muted = Color(0xFFD6DEEF);
-
-  /// Fields and buttons that let the sky through.
-  static const glass = Color(0x1FFFFFFF);
-
-  /// Menus and questions.
-  static const panel = Color(0xFF24325F);
-
-  /// For things that delete, on the sky and on paper.
-  static const danger = Color(0xFFFFC4BA);
-  static const dangerOnPaper = Color(0xFFB3261E);
-
-  /// The page of the journal.
+  /// The outlines and the text.
+  static const ink = Color(0xFF1A1426);
   static const paper = Colors.white;
-  static const paperField = Color(0xFFEEF2FA);
-  static const paperText = Color(0xFF34405F);
-  static const paperMuted = Color(0xFF5B6685);
+
+  /// The craft table everything lies on.
+  static const desk = Color(0xFF0E7466);
+
+  /// The lines of the notebook.
+  static const rule = Color(0xFFB5D3F0);
+
+  /// For details on paper.
+  static const muted = Color(0xFF5B5670);
+  static const danger = Color(0xFFB3261E);
+
+  static const yellow = Color(0xFFFFC92B);
+  static const red = Color(0xFFFF4F3F);
+  static const pink = Color(0xFFFF8FB4);
+  static const blue = Color(0xFF6EC8FF);
+  static const orange = Color(0xFFFFA24A);
+  static const violet = Color(0xFFB79CFF);
 }
 
-const _buttonText = TextStyle(
-  fontFamily: 'Manrope',
-  fontSize: 14,
-  fontWeight: FontWeight.w700,
-);
-const _buttonPadding = EdgeInsets.symmetric(horizontal: 16);
+/// The font of the stickers and titles.
+const comicFont = 'Bangers';
 
-/// For everything that's on the sky.
-final skyTheme = _theme(
-  const ColorScheme.dark(
-    primary: AppColors.star,
-    onPrimary: AppColors.ink,
-    secondary: AppColors.star,
-    onSecondary: AppColors.ink,
-    surface: AppColors.panel,
-    onSurface: Colors.white,
-    onSurfaceVariant: AppColors.soft,
-    error: AppColors.danger,
+/// The outline of everything that can be tapped.
+const inkSide = BorderSide(color: AppColors.ink, width: 2.5);
+
+final appTheme = ThemeData(
+  fontFamily: 'Comic Neue',
+  // The regular font is too thin for small text.
+  textTheme: const TextTheme(
+    bodyLarge: TextStyle(fontWeight: FontWeight.w700),
+    bodyMedium: TextStyle(fontWeight: FontWeight.w700),
   ),
-  text: Colors.white,
-  field: AppColors.glass,
-  label: Colors.white,
-);
-
-/// For the journal and for editing.
-final paperTheme = _theme(
-  const ColorScheme.light(
-    primary: AppColors.star,
+  colorScheme: const ColorScheme.light(
+    primary: AppColors.yellow,
     onPrimary: AppColors.ink,
-    secondary: AppColors.star,
+    secondary: AppColors.yellow,
     onSecondary: AppColors.ink,
     surface: AppColors.paper,
     onSurface: AppColors.ink,
-    onSurfaceVariant: AppColors.paperText,
-    error: AppColors.dangerOnPaper,
+    onSurfaceVariant: AppColors.ink,
+    error: AppColors.danger,
   ),
-  text: AppColors.ink,
-  field: AppColors.paperField,
-  label: AppColors.paperMuted,
-);
-
-ThemeData _theme(
-  ColorScheme colors, {
-  required Color text,
-  required Color field,
-  required Color label,
-}) => ThemeData(
-  fontFamily: 'Manrope',
-  colorScheme: colors,
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
-      padding: _buttonPadding,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      minimumSize: const Size(48, 44),
+      shape: const RoundedRectangleBorder(),
+      side: inkSide,
+      disabledBackgroundColor: const Color(0xFFE4E1EA),
+      disabledForegroundColor: AppColors.muted,
       textStyle: _buttonText,
     ),
   ),
   textButtonTheme: TextButtonThemeData(
     style: TextButton.styleFrom(
-      foregroundColor: text,
-      padding: _buttonPadding,
+      foregroundColor: AppColors.ink,
       textStyle: _buttonText,
     ),
   ),
+  progressIndicatorTheme: const ProgressIndicatorThemeData(
+    color: AppColors.ink,
+  ),
   textSelectionTheme: TextSelectionThemeData(
-    cursorColor: text,
-    selectionColor: AppColors.star.withAlpha(110),
-    selectionHandleColor: AppColors.star,
+    cursorColor: AppColors.ink,
+    selectionColor: AppColors.yellow.withAlpha(130),
+    selectionHandleColor: AppColors.red,
   ),
-  inputDecorationTheme: InputDecorationTheme(
-    filled: true,
-    fillColor: field,
-    labelStyle: TextStyle(color: label),
-    floatingLabelStyle: TextStyle(color: label),
-    // Keeps the label inside the field.
-    border: UnderlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide.none,
+  inputDecorationTheme: const InputDecorationTheme(
+    labelStyle: TextStyle(
+      fontWeight: FontWeight.w700,
+      color: AppColors.muted,
     ),
-    focusedBorder: UnderlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: text, width: 2),
+    floatingLabelStyle: TextStyle(
+      fontWeight: FontWeight.w700,
+      color: AppColors.ink,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: inkSide,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: BorderSide(color: AppColors.ink, width: 4),
     ),
   ),
-  popupMenuTheme: PopupMenuThemeData(color: colors.surface),
-  // Messages look the same everywhere.
-  snackBarTheme: const SnackBarThemeData(
-    behavior: SnackBarBehavior.floating,
-    backgroundColor: Colors.white,
+  dialogTheme: const DialogThemeData(
+    backgroundColor: AppColors.paper,
+    shape: RoundedRectangleBorder(side: inkSide),
+    titleTextStyle: TextStyle(
+      fontFamily: comicFont,
+      fontSize: 30,
+      height: 1.1,
+      color: AppColors.ink,
+    ),
     contentTextStyle: TextStyle(
-      fontFamily: 'Manrope',
-      fontSize: 15,
-      fontWeight: FontWeight.w600,
+      fontFamily: 'Comic Neue',
+      fontSize: 17,
+      fontWeight: FontWeight.w700,
       color: AppColors.ink,
     ),
   ),
+  popupMenuTheme: const PopupMenuThemeData(
+    color: AppColors.paper,
+    shape: RoundedRectangleBorder(side: inkSide),
+  ),
+  // Like the box of a comic where the narrator talks.
+  snackBarTheme: const SnackBarThemeData(
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: AppColors.yellow,
+    shape: RoundedRectangleBorder(side: inkSide),
+    contentTextStyle: TextStyle(
+      fontFamily: 'Comic Neue',
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      color: AppColors.ink,
+    ),
+  ),
+);
+
+const _buttonText = TextStyle(
+  fontFamily: 'Comic Neue',
+  fontSize: 16,
+  fontWeight: FontWeight.w700,
 );

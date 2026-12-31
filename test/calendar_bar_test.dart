@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulsepages/components/calendar_bar.dart';
+import 'package:pulsepages/theme.dart';
 
 void main() {
   Future<void> show(
@@ -26,7 +27,9 @@ void main() {
   /// The numbers of the highlighted days.
   List<String?> highlighted(WidgetTester tester) => [
     for (final text in tester.widgetList<Text>(find.byType(Text)))
-      if (text.style?.fontWeight == FontWeight.bold) text.data,
+      if (text.style?.color == AppColors.ink &&
+          int.tryParse(text.data!) != null)
+        text.data,
   ];
 
   testWidgets('highlights only the selected day', (tester) async {

@@ -14,6 +14,9 @@ class FakeEvent extends Fake
   bool deleted = false;
 
   @override
+  String get id => '1';
+
+  @override
   Future<void> update(Map<Object, Object?> data) async {
     if (!works) throw Exception('permission-denied');
     updated = data;

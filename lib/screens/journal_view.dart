@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pulsepages/components/calendar_bar.dart';
+import 'package:pulsepages/components/comic_button.dart';
+import 'package:pulsepages/components/desk_note.dart';
+import 'package:pulsepages/components/event_print.dart';
 import 'package:pulsepages/components/journal_text.dart';
-import 'package:pulsepages/components/photo_strip.dart';
+import 'package:pulsepages/components/notebook.dart';
+import 'package:pulsepages/components/print_card.dart';
 import 'package:pulsepages/components/screen_header.dart';
-import 'package:pulsepages/components/trail_view.dart';
+import 'package:pulsepages/components/sticker_text.dart';
 import 'package:pulsepages/models/day_event.dart';
+import 'package:pulsepages/screens/photo_page.dart';
 import 'package:pulsepages/theme.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
 
@@ -16,10 +21,6 @@ class JournalDay {
   final List<DayEvent> events;
 
   const JournalDay({this.content, this.events = const []});
-
-  List<String> get photos => [
-    ...events.map((event) => event.imageUrl).nonNulls,
-  ];
 }
 
 /// How the Journal screen looks. JournalPage loads and saves the journals.
@@ -69,7 +70,6 @@ class JournalView extends StatelessWidget {
       children: [
         ScreenHeader(
           title: DateFormat('EEEE').format(day),
-          subtitle: DateFormat('d MMMM').format(day),
           action: _MonthButton(
             today: today,
             day: day,
@@ -85,72 +85,36 @@ class JournalView extends StatelessWidget {
           child:
               content == null
                   ? _buildWithoutJournal()
-                  : _buildPage(content, journal!.photos),
+                  : Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: _JournalPage(
+                      // Starts at the top again when another day is opened.
+                      key: ValueKey(day),
+                      content: content,
+                      events: journal!.events,
+                      footer: _buildActions(),
+                    ),
+                  ),
         ),
       ],
     );
   }
 
-  Widget _buildPage(String content, List<String> photos) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-      child: Theme(
-        data: paperTheme,
-        child: Material(
-          color: AppColors.paper,
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              Expanded(child: _buildJournal(content, photos)),
-              _buildActions(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildJournal(String content, List<String> photos) {
-    return SingleChildScrollView(
-      // Starts at the top again when another day is opened.
-      key: ValueKey(day),
-      padding: const EdgeInsets.only(top: 12, bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: JournalText(content: content),
-          ),
-          if (photos.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            PhotoStrip(urls: photos),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _buildActions() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 11),
       child: SizedBox(
         width: double.infinity,
         child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            FilledButton(onPressed: onEdit, child: const Text('Edit')),
-            TextButton(
-              onPressed: onWriteAgain,
-              child: const Text('Write again'),
-            ),
-            TextButton(
+            ComicButton.main('Edit', onPressed: onEdit),
+            ComicButton('Write again', onPressed: onWriteAgain),
+            ComicButton(
+              'Delete',
               onPressed: onDelete,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.dangerOnPaper,
-              ),
-              child: const Text('Delete'),
+              textColor: AppColors.danger,
             ),
           ],
         ),
@@ -160,51 +124,170 @@ class JournalView extends StatelessWidget {
 
   Widget _buildWithoutJournal() {
     final journal = this.journal;
-    final TrailMessage message;
     if (isWriting) {
-      message = const TrailMessage(
+      return const DeskNote(
+        picture: 'pencil',
+        background: 1,
+        sound: 'Scribble!',
         title: 'Writing your journal…',
         text: 'You can keep using the app.',
-        action: SizedBox.square(
-          dimension: 24,
-          child: CircularProgressIndicator(strokeWidth: 2.5),
-        ),
-      );
-    } else if (hasError) {
-      message = TrailMessage(
-        title: "Couldn't load this day",
-        text: 'Are you online?',
-        action: FilledButton(
-          onPressed: onReload,
-          child: const Text('Try again'),
-        ),
-      );
-    } else if (journal == null) {
-      return const Center(child: CircularProgressIndicator());
-    } else if (journal.events.isNotEmpty) {
-      final count = journal.events.length;
-      message = TrailMessage(
-        title: 'No journal yet',
-        text: count == 1 ? '1 event saved.' : '$count events saved.',
-        action: FilledButton(
-          onPressed: onWrite,
-          child: const Text('Write my journal'),
-        ),
-      );
-    } else if (DateUtils.isSameDay(day, today)) {
-      message = const TrailMessage(
-        title: 'Nothing saved yet today',
-        text: 'Add something on Today first.',
-      );
-    } else {
-      message = const TrailMessage(
-        title: 'Nothing saved',
-        text: 'No events on this day.',
+        action: CircularProgressIndicator(),
       );
     }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TrailView(isEmpty: true, children: [message]),
+    if (hasError) {
+      return DeskNote(
+        picture: 'sad',
+        background: 2,
+        sound: 'Oops!',
+        title: "Couldn't load this day",
+        action: ComicButton.main('Try again', onPressed: onReload),
+      );
+    }
+    if (journal == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
+    }
+    if (journal.events.isNotEmpty) {
+      final count = journal.events.length;
+      return DeskNote(
+        picture: 'book',
+        sound: 'Ta-da!',
+        title: count == 1 ? '1 event saved' : '$count events saved',
+        action: ComicButton.main('Write journal', onPressed: onWrite),
+      );
+    }
+    return DeskNote(
+      picture: 'sleep',
+      background: 3,
+      sound: 'Zzz!',
+      title: 'Nothing saved',
+      text:
+          DateUtils.isSameDay(day, today)
+              ? 'Add something on Today first.'
+              : null,
+    );
+  }
+}
+
+/// The journal in a notebook, with the pictures of the day taped in.
+class _JournalPage extends StatefulWidget {
+  final String content;
+  final List<DayEvent> events;
+  final Widget footer;
+
+  const _JournalPage({
+    super.key,
+    required this.content,
+    required this.events,
+    required this.footer,
+  });
+
+  @override
+  State<_JournalPage> createState() => _JournalPageState();
+}
+
+class _JournalPageState extends State<_JournalPage> {
+  late var _journal = splitJournal(widget.content);
+
+  @override
+  void didUpdateWidget(_JournalPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.content != widget.content) {
+      _journal = splitJournal(widget.content);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (:title, :text) = _journal;
+    final events = widget.events;
+    // The first picture goes next to the title, the others below the text.
+    final hasFirst = title != null && events.isNotEmpty;
+
+    return Notebook(
+      footer: widget.footer,
+      children: [
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Transform.rotate(
+                      angle: -0.045,
+                      child: StickerText(title, size: 44, isCutOut: false),
+                    ),
+                  ),
+                ),
+                if (hasFirst)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, top: 10),
+                    child: _buildPrint(0, width: 96),
+                  ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: JournalText(document: text),
+        ),
+        if (events.length > (hasFirst ? 1 : 0))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
+            child: Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              spacing: 16,
+              runSpacing: 26,
+              children: [
+                for (var i = hasFirst ? 1 : 0; i < events.length; i++)
+                  _buildPrint(i, width: 136),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPrint(int index, {required double width}) {
+    final event = widget.events[index];
+    final photos = [...widget.events.map((e) => e.imageUrl).nonNulls];
+    final url = event.imageUrl;
+
+    return SizedBox(
+      width: width,
+      child: PrintCard(
+        tilt: index.isEven ? 5 : -4,
+        hasTape: true,
+        padding: const EdgeInsets.all(6),
+        child: Semantics(
+          image: true,
+          button: url != null,
+          label: event.description,
+          child: GestureDetector(
+            onTap:
+                url == null
+                    ? null
+                    : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder:
+                            (context) => PhotoPage(
+                              urls: photos,
+                              first: photos.indexOf(url),
+                            ),
+                      ),
+                    ),
+            child: AspectRatio(
+              aspectRatio: 1.05,
+              child: EventPicture(event: event, index: index),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -236,29 +319,27 @@ class _MonthButton extends StatelessWidget {
               ),
           ],
       child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.glass,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  DateFormat('MMM yyyy').format(day),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
+        constraints: const BoxConstraints(minHeight: 44),
+        decoration: const BoxDecoration(
+          color: AppColors.paper,
+          border: Border.fromBorderSide(inkSide),
+          boxShadow: [BoxShadow(color: AppColors.ink, offset: Offset(3, 3))],
+        ),
+        padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                DateFormat('MMM yyyy').format(day),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
                 ),
-                const Icon(Icons.expand_more, size: 24),
-              ],
+              ),
             ),
-          ),
+            const Icon(Icons.expand_more, size: 24),
+          ],
         ),
       ),
     );

@@ -32,7 +32,8 @@ class BackendService {
     await _post('/images/delete', {'imageUrl': imageUrl});
   }
 
-  static Future<String> generateCaption({
+  /// Returns the caption, sound and picture of an event.
+  static Future<Map<String, dynamic>> generateCaption({
     required String description,
     String? placeName,
     String? imageUrl,
@@ -42,7 +43,11 @@ class BackendService {
       'placeName': placeName,
       'imageUrl': imageUrl,
     });
-    return reply['caption'];
+    return {
+      'caption': reply['caption'],
+      'sound': reply['sound'],
+      'picture': reply['picture'],
+    };
   }
 
   /// Returns the AI's reply, see parseJournalDelta.

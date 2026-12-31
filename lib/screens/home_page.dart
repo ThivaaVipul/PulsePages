@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pulsepages/components/navbar.dart';
-import 'package:pulsepages/components/sky.dart';
+import 'package:pulsepages/components/desk.dart';
 import 'package:pulsepages/screens/journal_page.dart';
 import 'package:pulsepages/screens/profile_page.dart';
 import 'package:pulsepages/screens/today_page.dart';
@@ -25,7 +25,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Sky(
+    return Desk(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(

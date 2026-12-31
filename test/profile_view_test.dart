@@ -10,7 +10,7 @@ void main() {
     VoidCallback? onLogOut,
   }) => tester.pumpWidget(
     MaterialApp(
-      theme: skyTheme,
+      theme: appTheme,
       home: Scaffold(
         body: ProfileView(
           name: name,

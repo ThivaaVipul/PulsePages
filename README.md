@@ -101,3 +101,11 @@ Our goal is to create an interactive, engaging way for you to document your life
 ## **Summary** 📝
 
 **PulsePages** revolutionizes journaling by making it effortless for busy individuals to document their daily lives. Instead of writing long entries, users can quickly log events with short descriptions, optional images, and location tags. Powered by **Gemini AI**, the app intelligently expands these brief entries into rich, detailed journal narratives. At the end of the day, users can generate a full journal entry that seamlessly weaves together all logged events, with the flexibility to refine it using a rich text editor (Flutter Quill). With AI-driven assistance, PulsePages transforms fragmented moments into meaningful stories—making journaling smarter, faster, and more engaging. 🚀
+
+---
+
+## **Credits** 🎨
+
+- Drawings: [OpenMoji](https://openmoji.org), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- Fonts: Bangers and Comic Neue, SIL Open Font License
+- Place names: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors

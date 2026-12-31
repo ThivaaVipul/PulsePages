@@ -137,7 +137,11 @@ class FakeServices extends HttpOverrides {
         response.statusCode = HttpStatus.badGateway;
         _json(response, {'error': 'The AI is not available right now'});
       case '/caption':
-        _json(response, {'caption': aiReply});
+        _json(response, {
+          'caption': aiReply,
+          'sound': 'Crunch',
+          'picture': 'seafood',
+        });
       case '/journal':
         _json(response, {'journal': aiReply});
     }

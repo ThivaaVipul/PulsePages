@@ -6,7 +6,7 @@ aren't inside the app. Every request needs the Firebase login of a PulsePages us
 | Request | What it does |
 |---|---|
 | `GET /` | Says whether the setup is complete |
-| `POST /caption` | Writes a caption for an event |
+| `POST /caption` | Writes a caption and a sound word for an event, and picks a drawing |
 | `POST /journal` | Writes a journal from the day's events |
 | `POST /images/sign` | Allows one photo upload to the user's own Cloudinary folder |
 | `POST /images/delete` | Deletes one of the user's own photos |

@@ -19,7 +19,7 @@ void main() {
     // An overflow fails the test.
     await tester.pumpWidget(
       MaterialApp(
-        theme: skyTheme,
+        theme: appTheme,
         home: AuthLayout(
           title: 'Create account',
           children: [

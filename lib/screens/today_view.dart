@@ -1,11 +1,13 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:pulsepages/components/comic_button.dart';
+import 'package:pulsepages/components/desk_note.dart';
 import 'package:pulsepages/components/event_composer.dart';
+import 'package:pulsepages/components/event_print.dart';
 import 'package:pulsepages/components/screen_header.dart';
-import 'package:pulsepages/components/trail_event.dart';
-import 'package:pulsepages/components/trail_view.dart';
 import 'package:pulsepages/models/day_event.dart';
-import 'package:pulsepages/theme.dart';
 
 /// How the Today screen looks. TodayPage loads and saves the events.
 class TodayView extends StatelessWidget {
@@ -46,56 +48,123 @@ class TodayView extends StatelessWidget {
           // There's nothing to write about on an empty day.
           action:
               events != null && events.isNotEmpty
-                  ? FilledButton(
-                    onPressed: onWriteJournal,
-                    child: const Text('Write my journal'),
-                  )
+                  ? ComicButton.main('Write journal', onPressed: onWriteJournal)
                   : null,
         ),
         Expanded(child: _buildDay(events)),
-        EventComposer(
-          onAdd: onAdd,
-          isHighlighted: events != null && events.isEmpty,
-        ),
+        EventComposer(onAdd: onAdd, isFirst: events != null && events.isEmpty),
       ],
     );
   }
 
   Widget _buildDay(List<DayEvent>? events) {
     if (hasError) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            "Couldn't load your day. Open the app again.",
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, color: AppColors.soft),
-          ),
-        ),
+      return const DeskNote(
+        picture: 'sad',
+        background: 2,
+        sound: 'Oops!',
+        title: "Couldn't load your day",
+        text: 'Open the app again.',
       );
     }
     if (events == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
     }
-
-    return TrailView(
-      isEmpty: events.isEmpty,
+    if (events.isEmpty) {
+      return const DeskNote(
+        picture: 'stars',
+        sound: 'Psst!',
+        title: 'Nothing here yet',
+        text: 'Add one thing that happened.',
+      );
+    }
+    return _DayPile(
       children: [
-        if (events.isEmpty)
-          const TrailMessage(
-            title: 'Nothing saved yet today',
-            text: 'Add one thing that happened.',
-          ),
-        for (final event in events)
-          TrailEvent(
+        for (final (index, event) in events.indexed)
+          EventPrint(
             key: ValueKey(event.id),
             event: event,
-            isNewest: event == events.last,
-            isWritingCaption: writingCaptions.contains(event.id),
+            index: index,
+            isLarge: index == events.length - 1,
+            isWriting: writingCaptions.contains(event.id),
             onOpen: () => onOpen(event),
-            onRetryCaption: () => onRetryCaption(event),
+            onRetry: () => onRetryCaption(event),
           ),
       ],
     );
   }
+}
+
+/// The prints of the day in two columns, with the newest one below them.
+class _DayPile extends StatelessWidget {
+  final List<Widget> children;
+
+  const _DayPile({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final earlier = children.sublist(0, children.length - 1);
+    // Two columns are too narrow for very large text.
+    final isNarrow = MediaQuery.textScalerOf(context).scale(16) > 24;
+
+    return LayoutBuilder(
+      builder:
+          (context, constraints) => SingleChildScrollView(
+            // Opens at the newest event, at the bottom.
+            reverse: true,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: max(0, constraints.maxHeight - 36),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (isNarrow)
+                    for (final print in earlier) _spaced(print)
+                  else if (earlier.isNotEmpty)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final first in [0, 1])
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                left: first * 8,
+                                right: (1 - first) * 8,
+                                // Not in straight rows, like on a real table.
+                                top: first * 44,
+                              ),
+                              child: Column(
+                                children: [
+                                  for (
+                                    var i = first;
+                                    i < earlier.length;
+                                    i += 2
+                                  )
+                                    _spaced(earlier[i]),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 340),
+                      child: children.last,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  static Widget _spaced(Widget child) =>
+      Padding(padding: const EdgeInsets.only(bottom: 22), child: child);
 }

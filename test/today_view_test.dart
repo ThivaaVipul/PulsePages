@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pulsepages/components/day_trail.dart';
+import 'package:pulsepages/components/event_print.dart';
 import 'package:pulsepages/models/day_event.dart';
 import 'package:pulsepages/screens/today_view.dart';
 import 'package:pulsepages/theme.dart';
@@ -29,12 +28,6 @@ final busyDay = [
 ];
 
 void main() {
-  setUpAll(() async {
-    final manrope = FontLoader('Manrope')
-      ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
-    await manrope.load();
-  });
-
   Future<void> show(
     WidgetTester tester,
     List<DayEvent>? events, {
@@ -44,7 +37,7 @@ void main() {
     bool hasError = false,
   }) => tester.pumpWidget(
     MaterialApp(
-      theme: skyTheme,
+      theme: appTheme,
       home: Scaffold(
         body: TodayView(
           day: DateTime(2026, 12, 30),
@@ -66,25 +59,21 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  List<Offset> stars(WidgetTester tester) =>
-      tester.renderObject<RenderDayTrail>(find.byType(DayTrail)).stars;
-
-  testWidgets('puts the stars on one straight line, newest at the bottom', (
+  testWidgets('shows the newest event largest, below the others', (
     tester,
   ) async {
-    useScreen(tester, const Size(390, 700));
+    useScreen(tester, const Size(390, 2000));
 
-    for (var count = 2; count <= busyDay.length; count++) {
+    for (var count = 1; count <= busyDay.length; count++) {
       await show(tester, busyDay.take(count).toList());
-      final line = stars(tester);
-      expect(line, hasLength(count));
-      expect(line.last.dx, 42);
-
-      final slope = (line.first - line.last).dx / (line.first - line.last).dy;
-      for (final (i, star) in line.indexed) {
-        final onLine = line.last.dx + slope * (star.dy - line.last.dy);
-        expect(star.dx, moreOrLessEquals(onLine, epsilon: 0.01));
-        if (i > 0) expect(star.dy, greaterThan(line[i - 1].dy));
+      final prints = [
+        for (final event in busyDay.take(count))
+          tester.getRect(find.byKey(ValueKey(event.id))),
+      ];
+      expect(find.byType(EventPrint), findsNWidgets(count));
+      for (final other in prints.take(count - 1)) {
+        expect(prints.last.width, greaterThan(other.width));
+        expect(prints.last.top, greaterThan(other.bottom));
       }
     }
   });
@@ -111,29 +100,29 @@ void main() {
 
   testWidgets('invites to add the first event on an empty day', (tester) async {
     await show(tester, const []);
-    expect(find.text('Nothing saved yet today'), findsOneWidget);
-    expect(find.text('Write my journal'), findsNothing);
+    expect(find.text('Nothing here yet'), findsOneWidget);
+    expect(find.text('Write journal'), findsNothing);
 
     await show(tester, busyDay);
-    expect(find.text('Nothing saved yet today'), findsNothing);
-    expect(find.text('Write my journal'), findsOneWidget);
+    expect(find.text('Nothing here yet'), findsNothing);
+    expect(find.text('Write journal'), findsOneWidget);
   });
 
   testWidgets("doesn't call a day empty before it has loaded", (tester) async {
     await show(tester, null);
-    expect(find.text('Nothing saved yet today'), findsNothing);
+    expect(find.text('Nothing here yet'), findsNothing);
     await show(tester, null, hasError: true);
     expect(find.textContaining("Couldn't load your day"), findsOneWidget);
   });
 
-  testWidgets('offers to try a missing caption again', (tester) async {
+  testWidgets('offers to ask the AI again', (tester) async {
     DayEvent? opened;
     DayEvent? retried;
     final events = [event(20, 'Call with my sister', caption: null)];
 
     await show(tester, events, writingCaptions: {'20'});
-    expect(find.text('Writing a caption…'), findsOneWidget);
-    expect(find.text('Try again'), findsNothing);
+    expect(find.text('...'), findsOneWidget);
+    expect(find.text('Try the AI again'), findsNothing);
 
     await show(
       tester,
@@ -141,7 +130,7 @@ void main() {
       onOpen: (event) => opened = event,
       onRetryCaption: (event) => retried = event,
     );
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Try the AI again'));
     expect(retried, events.single);
     expect(opened, isNull);
 
@@ -151,6 +140,21 @@ void main() {
 
   testWidgets('leaves out a caption the user removed', (tester) async {
     await show(tester, [event(17, 'Walk on the beach', caption: '')]);
-    expect(find.text("Caption didn't load."), findsNothing);
+    expect(find.text('Try the AI again'), findsNothing);
+  });
+
+  testWidgets('shows the sound only when the event has one', (tester) async {
+    await show(tester, [
+      DayEvent(
+        id: '1',
+        description: 'Tea',
+        time: DateTime(2026, 12, 30, 7),
+        caption: 'Warm.',
+        sound: 'Slurp',
+      ),
+      event(9, 'An event from an older version'),
+    ]);
+    expect(find.text('Slurp!'), findsOneWidget);
+    expect(find.textContaining('!'), findsOneWidget);
   });
 }

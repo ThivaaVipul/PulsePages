@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
+import 'package:pulsepages/components/edit_layout.dart';
 import 'package:pulsepages/components/journal_text.dart';
 import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/theme.dart';
@@ -60,26 +61,14 @@ class _EditJournalPageState extends State<EditJournalPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: paperTheme,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text(
-            'Edit journal',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-          scrolledUnderElevation: 0,
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: FilledButton(
-                onPressed: _isSaving ? null : _save,
-                child: Text(_isSaving ? 'Saving…' : 'Save'),
-              ),
-            ),
-          ],
-        ),
-        body: SafeArea(
+    return EditLayout(
+      title: 'Edit journal',
+      isSaving: _isSaving,
+      onSave: _save,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Material(
+          color: AppColors.paper,
           child: Column(
             children: [
               Expanded(
@@ -89,7 +78,7 @@ class _EditJournalPageState extends State<EditJournalPage> {
                     controller: _controller,
                     config: quill.QuillEditorConfig(
                       expands: true,
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                       customStyles: journalStyles,
                     ),
                   ),
@@ -117,7 +106,7 @@ class _EditJournalPageState extends State<EditJournalPage> {
                     showSearchButton: false,
                     showSubscript: false,
                     showSuperscript: false,
-                    color: AppColors.paperField,
+                    color: AppColors.yellow,
                   ),
                 ),
               ),

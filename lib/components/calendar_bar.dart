@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:pulsepages/components/star.dart';
 import 'package:pulsepages/theme.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
 
@@ -60,6 +59,12 @@ class _CalendarBarState extends State<CalendarBar> {
 
   Widget _buildDay(DateTime date) {
     final isSelected = DateUtils.isSameDay(date, widget.selectedDate);
+    final style = TextStyle(
+      fontSize: 14,
+      height: 1.2,
+      fontWeight: FontWeight.w700,
+      color: isSelected ? AppColors.ink : Colors.white,
+    );
 
     return Semantics(
       key: isSelected ? _selectedKey : null,
@@ -70,30 +75,23 @@ class _CalendarBarState extends State<CalendarBar> {
       onTap: () => widget.onSelected(date),
       child: InkWell(
         onTap: () => widget.onSelected(date),
-        borderRadius: BorderRadius.circular(6),
         child: Container(
-          constraints: const BoxConstraints(minWidth: 50),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          constraints: const BoxConstraints(minWidth: 48),
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          // Keeps its place when it's not selected.
+          foregroundDecoration: BoxDecoration(
+            border: Border.fromBorderSide(
+              isSelected
+                  ? inkSide
+                  : inkSide.copyWith(color: Colors.transparent),
+            ),
+          ),
+          color: isSelected ? AppColors.yellow : null,
           child: Column(
             children: [
-              Text(
-                DateFormat('EEE').format(date),
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${date.day}',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? Colors.white : AppColors.muted,
-                ),
-              ),
-              const SizedBox(height: 4),
-              if (isSelected)
-                const StarMark(size: 14)
-              else
-                const SizedBox(height: 14),
+              Text(DateFormat('EEE').format(date), style: style),
+              Text('${date.day}', style: style.copyWith(fontSize: 20)),
             ],
           ),
         ),
