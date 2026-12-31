@@ -382,7 +382,8 @@ Future<void> waitUntil(
 Future<void> waitFor(WidgetTester tester, Finder finder) => waitUntil(
   tester,
   () async => finder.evaluate().isNotEmpty,
-  what: '$finder',
+  // Not '$finder', which reads the widgets it found last time. They can be gone.
+  what: finder.describeMatch(Plurality.many),
 );
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
