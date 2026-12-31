@@ -5,7 +5,7 @@ the day, like "Bus was late again", and in the evening AI turns them into a jour
 page. It looks like a comic taped into a scrapbook.
 
 <p align="center">
-  <img src="docs/demo.gif" width="300" alt="A pencil writes the journal, the pictures are taped in, and the cards land on the table">
+  <img src="docs/demo.gif" width="300" alt="A pencil writes the journal of the day, then every picture is taped in next to the text about it">
 </p>
 
 ## What it does
@@ -26,15 +26,15 @@ page. It looks like a comic taped into a scrapbook.
 - **Look back.** The calendar marks the days with a journal, and goes back twelve months.
 
 <p align="center">
+  <img src="docs/ask.gif" width="225" alt="After a walk by the sea is added, a yellow note asks who was there. The answer, my sister, goes into the caption">
   <img src="docs/video.gif" width="225" alt="The video of a day: every moment fills the screen with its sound word, then all of them land on a comic page">
-  <img src="docs/comic.png" width="300" alt="A day as a comic page: tea, a late bus, a book and a walk by the sea">
+  <img src="docs/comic.png" width="260" alt="A day as a comic page: tea, a late bus, a book and a walk by the sea">
 </p>
 
 <p align="center">
-  <img src="docs/new.gif" width="150" alt="A new card lands on the Today screen, and its sound word pops up">
-  <img src="docs/tabs.gif" width="150" alt="Switching between Journal and Today">
-  <img src="docs/edit.gif" width="150" alt="The page for changing an event slides in and out">
-  <img src="docs/login.gif" width="150" alt="Comic cards fall on a pile while logging in">
+  <img src="docs/tabs.gif" width="180" alt="Switching between Journal and Today">
+  <img src="docs/edit.gif" width="180" alt="The page for changing an event slides in and out">
+  <img src="docs/login.gif" width="180" alt="Comic cards fall on a pile while logging in">
 </p>
 
 <p align="center"><sub>The pictures show sample data.</sub></p>
