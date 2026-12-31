@@ -27,7 +27,7 @@ class ProfileView extends StatelessWidget {
           title: 'Profile',
           action: CircleAvatar(
             radius: 28,
-            backgroundColor: AppColors.field,
+            backgroundColor: AppColors.glass,
             foregroundImage:
                 photoUrl == null ? null : CachedNetworkImageProvider(photoUrl!),
             // Shown without a photo, or when it doesn't load.

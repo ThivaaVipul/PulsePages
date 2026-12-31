@@ -12,7 +12,7 @@ class Navbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.charcoal,
+      color: Colors.transparent,
       child: SafeArea(
         top: false,
         child: Row(
@@ -38,7 +38,7 @@ class Navbar extends StatelessWidget {
                                   : FontWeight.w500,
                           color:
                               index == currentIndex
-                                  ? AppColors.cream
+                                  ? Colors.white
                                   : AppColors.muted,
                         ),
                       ),

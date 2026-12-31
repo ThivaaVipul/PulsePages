@@ -29,7 +29,7 @@ void main() {
     bool isWriting = false,
   }) => tester.pumpWidget(
     MaterialApp(
-      theme: nightTheme,
+      theme: skyTheme,
       localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates,
       home: Scaffold(
         body: JournalView(
@@ -66,7 +66,7 @@ void main() {
 
   testWidgets('offers to write only when there are events', (tester) async {
     await show(tester, JournalDay(events: [event]));
-    expect(find.textContaining('You saved one event.'), findsOneWidget);
+    expect(find.text('1 event saved.'), findsOneWidget);
     await tester.tap(find.text('Write my journal'));
     expect(taps, ['write']);
 
@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Write my journal'), findsNothing);
 
     await show(tester, const JournalDay(), day: DateTime(2026, 12, 28));
-    expect(find.text('Nothing saved on this day'), findsOneWidget);
+    expect(find.text('Nothing saved'), findsOneWidget);
   });
 
   testWidgets("doesn't offer to write when the journal didn't load", (

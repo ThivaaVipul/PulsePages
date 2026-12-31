@@ -33,7 +33,7 @@ before(async () => {
       const reply = aiReplies.shift();
       return reply === undefined
         ? new Response('busy', { status: 429 })
-        : Response.json({ choices: [{ message: { content: reply } }] });
+        : Response.json({ choices: [typeof reply === 'string' ? { message: { content: reply } } : reply] });
     }
     if (url.endsWith('/image/destroy')) return Response.json({ result: 'ok' });
     if (url.includes('res.cloudinary.com')) return new Response('photo');
@@ -145,11 +145,13 @@ test('deletes only the user\'s own photos', async () => {
 });
 
 test('writes a caption from a small version of the photo', async () => {
-  aiReplies = [' Fresh crab by the sea. '];
+  aiReplies = [' "Fresh crab\nby the sea." '];
   const { body } = await call('/caption', { description: 'Lunch', imageUrl: photo('alice/1') });
   assert.deepEqual(body, { caption: 'Fresh crab by the sea.' });
   assert.match(requests[0].url, /w_768.*\/pulsepages_images\/alice\/1$/);
-  const [prompt, image] = JSON.parse(requests[1].body).messages[0].content;
+  const [rules, user] = JSON.parse(requests[1].body).messages;
+  assert.equal(rules.role, 'system');
+  const [prompt, image] = user.content;
   assert.match(prompt.text, /Lunch/);
   assert.equal(image.image_url.url, `data:image/jpeg;base64,${btoa('photo')}`);
   assert.equal(requests[1].headers.Authorization, 'Bearer gemini-key');
@@ -161,18 +163,36 @@ test('writes a caption without a photo', async () => {
   aiReplies = ['A walk.', 'A walk.'];
   await call('/caption', { description: 'Walk', placeName: 'Galle' });
   await call('/caption', { description: 'Walk' });
-  assert.match(requests[0].body, /Event Location:\*\* \\"Galle/);
-  assert.doesNotMatch(requests[1].body, /Event Location/);
+  const [first, second] = requests.map((request) => JSON.parse(request.body).messages[1].content);
+  assert.equal(first, 'What happened: Walk\nPlace: Galle');
+  assert.equal(second, 'What happened: Walk');
 });
 
 test('writes a journal from the events', async () => {
-  aiReplies = ['[{"insert": "Title\\n"}]'];
-  const { body } = await call('/journal', { events: [{ description: 'Lunch', caption: null, placeName: 'Galle' }] });
-  assert.deepEqual(body, { journal: '[{"insert": "Title\\n"}]' });
-  const prompt = JSON.parse(requests[0].body).messages[0].content;
-  assert.match(prompt, /Lunch\n\*\*Caption:\*\* No Caption\n\*\*PlaceName:\*\* Galle\n\*\*Address:\*\* No Address/);
-  // The example has to show \n inside the JSON text, not a real line break.
-  assert.ok(prompt.includes('"Journal Title\\n"'));
+  aiReplies = ['# **Crab for lunch**\n\nWe ate by the sea.\n\nThen I walked home.'];
+  const { body } = await call('/journal', {
+    events: [{ description: 'Lunch', caption: null, placeName: 'Galle', time: '13:05' }, { description: 'Walk' }],
+  });
+  assert.deepEqual(JSON.parse(body.journal), [
+    { insert: 'Crab for lunch' },
+    { insert: '\n', attributes: { header: 1 } },
+    { insert: 'We ate by the sea.\n' },
+    { insert: 'Then I walked home.\n' },
+  ]);
+  assert.equal(
+    JSON.parse(requests[0].body).messages[1].content,
+    'Event 1: Lunch\nTime: 13:05\nPlace: Galle\n\nEvent 2: Walk',
+  );
+});
+
+test('asks again when the answer is cut off', async () => {
+  aiReplies = [{ message: { content: 'We ate by the' }, finish_reason: 'length' }, 'Lunch\n\nWe ate by the sea.'];
+  const { body } = await call('/journal', { events: [{ description: 'Lunch' }] });
+  assert.match(body.journal, /by the sea/);
+  assert.deepEqual(
+    requests.map((request) => JSON.parse(request.body).model),
+    ['gemini-3.6-flash', 'gemini-3.5-flash-lite'],
+  );
 });
 
 test('retries when the AI is busy, then gives up without showing details', async () => {

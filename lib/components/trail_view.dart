@@ -57,7 +57,7 @@ class TrailMessage extends StatelessWidget {
           style: const TextStyle(
             fontSize: 16,
             height: 1.5,
-            color: AppColors.softCream,
+            color: AppColors.soft,
           ),
         ),
         if (action != null) ...[const SizedBox(height: 12), action!],

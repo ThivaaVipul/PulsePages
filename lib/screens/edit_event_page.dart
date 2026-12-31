@@ -1,5 +1,3 @@
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:photo_view/photo_view.dart';
@@ -8,6 +6,7 @@ import 'package:pulsepages/components/confirm.dart';
 import 'package:pulsepages/components/pick_photo.dart';
 import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/services/backend_service.dart';
+import 'package:pulsepages/theme.dart';
 
 class EditEventPage extends StatefulWidget {
   final Map<String, dynamic> eventData;
@@ -67,7 +66,7 @@ class _EditEventPageState extends State<EditEventPage> {
 
   Future<void> updateEvent() => _finish(
     message: 'Event saved',
-    problem: "Couldn't save your changes. Check your connection and try again.",
+    problem: "Couldn't save. Try again.",
     () async {
       final String? oldImageUrl = widget.eventData['imageUrl'];
       String? imageUrl = oldImageUrl;
@@ -100,8 +99,7 @@ class _EditEventPageState extends State<EditEventPage> {
 
     await _finish(
       message: 'Event deleted',
-      problem:
-          "Couldn't delete the event. Check your connection and try again.",
+      problem: "Couldn't delete. Try again.",
       () async {
         // Only remove the image once the event is gone.
         await widget.eventRef.delete();
@@ -164,232 +162,110 @@ class _EditEventPageState extends State<EditEventPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          "Edit Event",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        backgroundColor: Theme.of(context).primaryColor,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Colors.white, Colors.grey.shade100],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+    return Theme(
+      data: paperTheme,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(
+            'Edit event',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
+          scrolledUnderElevation: 0,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: FilledButton(
+                onPressed: _isLoading ? null : updateEvent,
+                child: Text(_isLoading ? 'Saving…' : 'Save'),
+              ),
+            ),
+          ],
         ),
-        child: GestureDetector(
-          onTap: () {
-            FocusScope.of(context).unfocus();
-          },
-          behavior: HitTestBehavior.opaque,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "Edit Your Event",
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 16),
-
-                TextField(
-                  controller: _descriptionController,
-                  decoration: InputDecoration(
-                    labelText: "Event Description",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 16),
-
-                // Event Caption
-                TextField(
-                  controller: _captionController,
-                  decoration: InputDecoration(
-                    labelText: "Event Caption",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  maxLines: 5,
-                ),
-                const SizedBox(height: 16),
-
-                // Place Name
-                TextField(
-                  controller: _placeNameController,
-                  decoration: InputDecoration(
-                    labelText: "Place Name",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Place Address
-                TextField(
-                  controller: _placeAddressController,
-                  decoration: InputDecoration(
-                    labelText: "Place Address",
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Image Section
-                if (widget.eventData['imageUrl'] != null || _newImage != null)
-                  Column(
-                    children: [
-                      GestureDetector(
-                        onTap:
-                            () => _showFullImage(
-                              _newImage != null
-                                  ? _newImage!.path
-                                  : widget.eventData['imageUrl'],
-                            ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child:
-                              _newImage != null
-                                  ? Image.file(
-                                    _newImage!,
-                                    width: double.infinity,
-                                    height: 200,
-                                    fit: BoxFit.cover,
-                                  )
-                                  : Image.network(
-                                    widget.eventData['imageUrl'],
-                                    width: double.infinity,
-                                    height: 200,
-                                    fit: BoxFit.cover,
-                                  ),
-                        ),
+        body: AbsorbPointer(
+          absorbing: _isLoading,
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  _buildPhoto(),
+                  _buildField('What happened', _descriptionController),
+                  _buildField('Caption', _captionController),
+                  _buildField('Place', _placeNameController),
+                  _buildField('Address', _placeAddressController),
+                  Center(
+                    child: TextButton(
+                      onPressed: deleteEvent,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.dangerOnPaper,
                       ),
-                      const SizedBox(height: 10),
-                      GestureDetector(
-                        onTap: _changePhoto,
-                        child: Container(
-                          height: 50,
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: Colors.grey[200],
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey.shade400),
-                          ),
-                          child: Center(
-                            child: Text(
-                              'Change Image',
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                  )
-                else
-                  GestureDetector(
-                    onTap: _changePhoto,
-                    child: Container(
-                      height: 180,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[200],
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade400),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.add_a_photo,
-                            size: 50,
-                            color: Colors.grey.shade600,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            "Tap to add an image",
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ],
-                      ),
+                      child: const Text('Delete event'),
                     ),
                   ),
-
-                const SizedBox(height: 20),
-
-                // Save and Delete Buttons
-                _isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: deleteEvent,
-                            icon: const Icon(Icons.delete, color: Colors.white),
-                            label: const Text(
-                              "Delete",
-                              style: TextStyle(color: Colors.white),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: updateEvent,
-                            icon: const Icon(Icons.save, color: Colors.white),
-                            label: const Text(
-                              "Save",
-                              style: TextStyle(color: Colors.white),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).primaryColor,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildField(String label, TextEditingController controller) =>
+      TextField(
+        controller: controller,
+        minLines: 1,
+        maxLines: 5,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(labelText: label),
+      );
+
+  Widget _buildPhoto() {
+    final String? imageUrl = widget.eventData['imageUrl'];
+    final newImage = _newImage;
+    if (newImage == null && imageUrl == null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _changePhoto,
+          icon: const Icon(Icons.photo_camera_outlined, size: 20),
+          label: const Text('Add photo'),
+        ),
+      );
+    }
+    return Stack(
+      alignment: Alignment.bottomRight,
+      children: [
+        GestureDetector(
+          onTap: () => _showFullImage(newImage?.path ?? imageUrl!),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image(
+              image:
+                  newImage != null
+                      ? FileImage(newImage)
+                      : NetworkImage(imageUrl!) as ImageProvider,
+              width: double.infinity,
+              height: 200,
+              fit: BoxFit.cover,
+              errorBuilder:
+                  (context, error, stack) => const SizedBox(
+                    height: 200,
+                    child: ColoredBox(color: AppColors.paperField),
+                  ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: FilledButton(
+            onPressed: _changePhoto,
+            child: const Text('Change photo'),
+          ),
+        ),
+      ],
     );
   }
 }

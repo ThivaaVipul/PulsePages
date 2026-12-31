@@ -47,15 +47,13 @@ class _EditJournalPageState extends State<EditJournalPage> {
       if (!mounted) return;
       showMessage(
         context,
-        isSynced
-            ? 'Journal saved'
-            : "You're offline. Your journal will sync when you reconnect.",
+        isSynced ? 'Journal saved' : "Saved on your phone. It syncs later.",
       );
       Navigator.pop(context);
     } catch (e) {
       debugPrint('Saving the journal failed: $e');
       if (!mounted) return;
-      showMessage(context, "Couldn't save your journal. Try again.");
+      showMessage(context, "Couldn't save. Try again.");
       setState(() => _isSaving = false);
     }
   }
@@ -63,7 +61,7 @@ class _EditJournalPageState extends State<EditJournalPage> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: nightTheme,
+      data: paperTheme,
       child: Scaffold(
         appBar: AppBar(
           title: const Text(
@@ -119,7 +117,7 @@ class _EditJournalPageState extends State<EditJournalPage> {
                     showSearchButton: false,
                     showSubscript: false,
                     showSuperscript: false,
-                    color: AppColors.field,
+                    color: AppColors.paperField,
                   ),
                 ),
               ),

@@ -39,13 +39,13 @@ class PhotoStrip extends StatelessWidget {
                       fit: BoxFit.cover,
                       placeholder:
                           (context, url) =>
-                              const ColoredBox(color: AppColors.field),
+                              const ColoredBox(color: AppColors.paperField),
                       errorWidget:
                           (context, url, error) => const ColoredBox(
-                            color: AppColors.field,
+                            color: AppColors.paperField,
                             child: Icon(
                               Icons.image_not_supported_outlined,
-                              color: AppColors.muted,
+                              color: AppColors.paperMuted,
                             ),
                           ),
                     ),
@@ -80,7 +80,7 @@ class _PhotoPageState extends State<_PhotoPage> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: nightTheme,
+      data: skyTheme,
       child: Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(backgroundColor: Colors.black),

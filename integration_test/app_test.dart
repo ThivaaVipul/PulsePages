@@ -123,7 +123,7 @@ void main() {
 
     step('replace the photo');
     await tap(tester, find.text('Lunch at the beach'));
-    await tap(tester, find.text('Change Image'));
+    await tap(tester, find.text('Change photo'));
     await tap(tester, find.text('Choose from gallery'));
     await tap(tester, find.text('Save'));
     await waitFor(tester, find.text('Event saved'));
@@ -140,10 +140,10 @@ void main() {
     step('keep the old photo when the upload fails');
     services.uploadsWork = false;
     await tap(tester, find.text('Lunch at the beach'));
-    await tap(tester, find.text('Change Image'));
+    await tap(tester, find.text('Change photo'));
     await tap(tester, find.text('Choose from gallery'));
     await tap(tester, find.text('Save'));
-    await waitFor(tester, find.textContaining("Couldn't save your changes"));
+    await waitFor(tester, find.textContaining("Couldn't save"));
     // The page stays open, to try again.
     await tap(tester, find.byType(BackButton));
 
@@ -207,7 +207,7 @@ void main() {
     step('keep the journal when the new one is cut off');
     services.aiReply = '[{"insert": "Broken\\n"}, {"insert": "Today I';
     await writeAgain(tester);
-    await waitFor(tester, find.textContaining('Nothing was changed'));
+    await waitFor(tester, find.textContaining("Couldn't write it"));
     expect((await journal.get())['content'], contains('A day by the sea'));
 
     step('regenerate the journal');
@@ -260,18 +260,18 @@ void main() {
       'timestamp': Timestamp.now(),
     });
     await openEvent(tester, lateEvent);
-    await enterText(tester, field('Event Description'), 'Last train');
+    await enterText(tester, field('What happened'), 'Last train');
     await tap(tester, find.text('Save'));
     await waitFor(tester, find.text('Event saved'));
     expect((await lateEvent.get())['description'], 'Last train');
 
     step('ask before deleting an event');
     await openEvent(tester, lateEvent);
-    await tap(tester, find.text('Delete'));
+    await tap(tester, find.text('Delete event'));
     await tap(tester, find.text('Cancel'));
     expect((await lateEvent.get()).exists, isTrue);
     expect(services.imageLog, hasLength(3));
-    await tap(tester, find.text('Delete'));
+    await tap(tester, find.text('Delete event'));
     await tap(tester, inDialog('Delete'));
     await waitFor(tester, find.text('Event deleted'));
     expect((await lateEvent.get()).exists, isFalse);
@@ -284,12 +284,12 @@ void main() {
     await FirebaseAuth.instance.signOut();
     app.main();
 
-    await tap(tester, find.text('Sign up'));
-    await enterText(tester, field('Username'), 'Nila');
+    await tap(tester, find.text('Create account'));
+    await enterText(tester, field('Name'), 'Nila');
     await enterText(tester, field('Email'), 'nila@example.com');
     await enterText(tester, field('Password'), 'a-test-password');
-    await enterText(tester, field('Confirm Password'), 'a-test-password');
-    await tap(tester, find.widgetWithText(ElevatedButton, 'Sign up'));
+    await enterText(tester, field('Password again'), 'a-test-password');
+    await tap(tester, find.widgetWithText(FilledButton, 'Sign up'));
     await waitFor(tester, find.text('Nothing saved yet today'));
 
     await tap(tester, find.text('Profile'));

@@ -54,7 +54,7 @@ void main() {
   testWidgets('saves the changes to the event that was opened', (tester) async {
     final event = await open(tester);
     await tester.enterText(
-      find.widgetWithText(TextField, 'Event Description'),
+      find.widgetWithText(TextField, 'What happened'),
       'Last train',
     );
     await tap(tester, find.text('Save'));
@@ -70,24 +70,24 @@ void main() {
     final event = await open(tester);
     event.works = false;
     await tester.enterText(
-      find.widgetWithText(TextField, 'Event Description'),
+      find.widgetWithText(TextField, 'What happened'),
       'Last train',
     );
     await tap(tester, find.text('Save'));
 
-    expect(find.textContaining("Couldn't save your changes"), findsOneWidget);
+    expect(find.textContaining("Couldn't save"), findsOneWidget);
     expect(find.textContaining('permission-denied'), findsNothing);
     expect(find.text('Last train'), findsOneWidget);
   });
 
   testWidgets('asks before deleting', (tester) async {
     final event = await open(tester);
-    await tap(tester, find.text('Delete'));
+    await tap(tester, find.text('Delete event'));
     await tap(tester, find.text('Cancel'));
     expect(event.deleted, isFalse);
     expect(find.byType(EditEventPage), findsOneWidget);
 
-    await tap(tester, find.text('Delete'));
+    await tap(tester, find.text('Delete event'));
     await tap(
       tester,
       find.descendant(

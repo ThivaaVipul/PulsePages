@@ -62,7 +62,7 @@ class TrailEvent extends StatelessWidget {
               fontSize: isNewest ? 22 : 18,
               height: isNewest ? 30 / 22 : 24 / 18,
               fontWeight: FontWeight.w700,
-              color: AppColors.cream,
+              color: Colors.white,
             ),
           ),
           if (event.imageUrl != null) _buildPhoto(event.imageUrl!),
@@ -83,10 +83,10 @@ class TrailEvent extends StatelessWidget {
             imageUrl: url,
             fit: BoxFit.cover,
             placeholder:
-                (context, url) => const ColoredBox(color: AppColors.field),
+                (context, url) => const ColoredBox(color: AppColors.glass),
             errorWidget:
                 (context, url, error) => const ColoredBox(
-                  color: AppColors.field,
+                  color: AppColors.glass,
                   child: Icon(
                     Icons.image_not_supported_outlined,
                     color: AppColors.muted,
@@ -102,7 +102,7 @@ class TrailEvent extends StatelessWidget {
     const style = TextStyle(
       fontSize: 14,
       height: 21 / 14,
-      color: AppColors.softCream,
+      color: AppColors.soft,
     );
     final caption = event.caption;
 
@@ -110,7 +110,13 @@ class TrailEvent extends StatelessWidget {
       if (caption.isEmpty) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.only(top: 4),
-        child: Text(caption, style: style),
+        // Tapping the event shows all of it.
+        child: Text(
+          caption,
+          style: style,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
       );
     }
     if (isWritingCaption) {

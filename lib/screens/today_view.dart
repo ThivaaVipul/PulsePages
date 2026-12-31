@@ -67,9 +67,9 @@ class TodayView extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            "Couldn't load your day. Check your connection and open the app again.",
+            "Couldn't load your day. Open the app again.",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, color: AppColors.softCream),
+            style: TextStyle(fontSize: 16, color: AppColors.soft),
           ),
         ),
       );
@@ -84,8 +84,7 @@ class TodayView extends StatelessWidget {
         if (events.isEmpty)
           const TrailMessage(
             title: 'Nothing saved yet today',
-            text:
-                "Type one thing that happened. It becomes the first star on today's trail.",
+            text: 'Add one thing that happened.',
           ),
         for (final event in events)
           TrailEvent(

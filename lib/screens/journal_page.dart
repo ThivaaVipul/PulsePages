@@ -51,9 +51,8 @@ class _JournalPageState extends State<JournalPage> {
   Future<void> _writeAgain() async {
     final isSure = await confirm(
       context,
-      title: 'Write this journal again?',
-      message:
-          'The AI writes a new one from your events. It replaces this journal and any changes you made to it.',
+      title: 'Write it again?',
+      message: 'This replaces the journal and your changes.',
       action: 'Write again',
     );
     if (isSure && mounted) await _write(replace: true);
@@ -69,7 +68,7 @@ class _JournalPageState extends State<JournalPage> {
     } catch (e) {
       debugPrint('Deleting the journal failed: $e');
       if (mounted) {
-        showMessage(context, "Couldn't delete the journal. Try again.");
+        showMessage(context, "Couldn't delete. Try again.");
       }
     }
   }

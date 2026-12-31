@@ -29,7 +29,7 @@ class JournalWriter {
 
       final saved = await DayStore.events(day).orderBy('timestamp').get();
       final events = [for (final event in saved.docs) event.data()];
-      if (events.isEmpty) return 'Nothing was saved on this day.';
+      if (events.isEmpty) return 'No events on this day.';
 
       final reply = await BackendService.generateJournal(events);
       final List<Map<String, dynamic>> content;
@@ -37,7 +37,7 @@ class JournalWriter {
         content = parseJournalDelta(reply);
       } on FormatException catch (e) {
         debugPrint('Could not read the journal: $e');
-        return "The AI's answer was cut off. Nothing was changed, try again.";
+        return "Couldn't write it. Try again.";
       }
       await journal.set({
         'content': jsonEncode(content),
@@ -45,10 +45,10 @@ class JournalWriter {
       });
       return null;
     } on BackendException catch (e) {
-      return '${e.message}. Nothing was changed.';
+      return '${e.message}.';
     } catch (e) {
       debugPrint('Writing the journal failed: $e');
-      return "Couldn't write your journal. Check your connection and try again.";
+      return "Couldn't write it. Are you online?";
     } finally {
       writing.value = {...writing.value}..remove(key);
     }

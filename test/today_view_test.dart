@@ -44,7 +44,7 @@ void main() {
     bool hasError = false,
   }) => tester.pumpWidget(
     MaterialApp(
-      theme: nightTheme,
+      theme: skyTheme,
       home: Scaffold(
         body: TodayView(
           day: DateTime(2026, 12, 30),

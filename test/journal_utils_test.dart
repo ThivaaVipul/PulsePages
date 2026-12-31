@@ -54,7 +54,7 @@ void main() {
 
   test('makes the colors of older journals readable', () {
     Object? colorOf(String color) {
-      final [op] = readableOnDark([
+      final [op] = readableOnPaper([
         {
           'insert': 'Text',
           'attributes': {'bold': true, 'color': color, 'background': '#ffffff'},
@@ -68,17 +68,17 @@ void main() {
     double contrast(Object? color) {
       final rgb = int.parse('$color'.substring(1), radix: 16);
       final text = Color(0xFF000000 | rgb).computeLuminance();
-      return (text + 0.05) / (AppColors.charcoal.computeLuminance() + 0.05);
+      return (AppColors.paper.computeLuminance() + 0.05) / (text + 0.05);
     }
 
-    for (final color in ['#007bff', '#28a745', '#FF880000']) {
+    for (final color in ['#007bff', '#28a745', '#FFFFEB3B']) {
       expect(contrast(colorOf(color)), greaterThanOrEqualTo(4.4));
     }
-    expect(colorOf('#ffeb3b'), '#ffeb3b');
+    expect(colorOf('#880000'), '#880000');
     expect(colorOf('#000000'), isNull);
     expect(colorOf('black'), isNull);
     expect(
-      readableOnDark([
+      readableOnPaper([
         {'insert': 'Text\n'},
       ]),
       [
@@ -92,7 +92,7 @@ void main() {
         r'[{"insert": "• Ate crab\n", "attributes": {"list": "bullet"}}]';
     for (final delta in [
       parseJournalDelta(json),
-      readableOnDark(jsonDecode(json)),
+      readableOnPaper(jsonDecode(json)),
     ]) {
       expect(delta.single['insert'], 'Ate crab\n');
     }

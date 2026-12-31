@@ -57,7 +57,7 @@ void main() {
   testWidgets('keeps the editor open when the save fails', (tester) async {
     await openAndSave(tester, (_) async => throw Exception('denied'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.textContaining("Couldn't save your journal"), findsOneWidget);
+    expect(find.textContaining("Couldn't save"), findsOneWidget);
     expect(find.byType(EditJournalPage), findsOneWidget);
   });
 }

@@ -86,7 +86,7 @@ class _CalendarBarState extends State<CalendarBar> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? AppColors.cream : AppColors.muted,
+                  color: isSelected ? Colors.white : AppColors.muted,
                 ),
               ),
               const SizedBox(height: 4),

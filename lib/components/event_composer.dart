@@ -167,14 +167,14 @@ class _EventComposerState extends State<EventComposer> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(width: 8),
-        const Icon(Icons.place, size: 20, color: AppColors.cream),
+        const Icon(Icons.place, size: 20, color: Colors.white),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
             place.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14, color: AppColors.softCream),
+            style: const TextStyle(fontSize: 14, color: AppColors.soft),
           ),
         ),
         IconButton(
@@ -191,14 +191,14 @@ class _EventComposerState extends State<EventComposer> {
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.only(left: 20, right: 4),
       decoration: BoxDecoration(
-        color: AppColors.field,
+        color: AppColors.glass,
         borderRadius: BorderRadius.circular(28),
       ),
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
         border:
             widget.isHighlighted
-                ? Border.all(color: AppColors.cream, width: 2)
+                ? Border.all(color: AppColors.star, width: 2)
                 : null,
       ),
       child: Row(
@@ -216,12 +216,14 @@ class _EventComposerState extends State<EventComposer> {
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
-                color: AppColors.cream,
+                color: Colors.white,
               ),
               decoration: const InputDecoration(
                 hintText: 'What just happened?',
-                hintStyle: TextStyle(color: AppColors.softCream),
+                hintStyle: TextStyle(color: Colors.white),
+                filled: false,
                 border: InputBorder.none,
+                focusedBorder: InputBorder.none,
               ),
             ),
           ),

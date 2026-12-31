@@ -35,7 +35,7 @@ class _StarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) => canvas.drawPath(
     starPath(size.center(Offset.zero), size.width / 30),
-    Paint()..color = AppColors.cream,
+    Paint()..color = AppColors.star,
   );
 
   @override

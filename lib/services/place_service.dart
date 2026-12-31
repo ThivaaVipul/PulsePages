@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
@@ -57,12 +57,10 @@ Future<void> _askPermission() async {
     permission = await Geolocator.requestPermission();
   }
   if (permission == LocationPermission.deniedForever) {
-    throw const PlaceException(
-      "Allow location for this app in your phone's settings to add your place.",
-    );
+    throw const PlaceException("Allow location in your phone's settings.");
   }
   if (permission == LocationPermission.denied) {
-    throw const PlaceException('Allow location access to add your place.');
+    throw const PlaceException('Allow location to add a place.');
   }
 }
 
@@ -75,9 +73,7 @@ Future<Position> _findPosition() async {
       ),
     );
   } on LocationServiceDisabledException {
-    throw const PlaceException(
-      'Turn on location on your phone, then try again.',
-    );
+    throw const PlaceException('Turn on location, then try again.');
   } on TimeoutException {
     // Indoors it can take long. A recent position is close enough.
     final last = await Geolocator.getLastKnownPosition();
@@ -86,9 +82,7 @@ Future<Position> _findPosition() async {
             const Duration(minutes: 10)) {
       return last;
     }
-    throw const PlaceException(
-      "Your phone couldn't find where you are. Try again near a window or outside.",
-    );
+    throw const PlaceException("Couldn't find you. Try near a window.");
   }
 }
 
@@ -115,20 +109,17 @@ Future<(String, String?)> _lookUp(Position position, http.Client client) async {
         )
         .timeout(const Duration(seconds: 20));
   } catch (_) {
-    throw const PlaceException(
-      "Couldn't look up your place. Check your connection and try again.",
-    );
+    throw const PlaceException("No connection. Try again.");
   }
   if (response.statusCode != 200) {
-    throw PlaceException(
-      "The map service didn't answer (${response.statusCode}). Try again later.",
-    );
+    debugPrint('OpenStreetMap answered ${response.statusCode}');
+    throw const PlaceException('The map is not answering. Try later.');
   }
 
   final data = jsonDecode(utf8.decode(response.bodyBytes));
   final name = placeName(data['address'] ?? {}) ?? data['display_name'];
   if (name == null) {
-    throw const PlaceException("Couldn't find a name for this place.");
+    throw const PlaceException("This place has no name.");
   }
   return (name as String, data['display_name'] as String?);
 }

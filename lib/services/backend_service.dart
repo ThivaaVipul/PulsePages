@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 
 /// Talks to the backend in `backend/`, which holds the Cloudinary and AI keys.
 class BackendService {
@@ -14,9 +16,10 @@ class BackendService {
   /// Uploads a photo to the user's own folder and returns its address.
   static Future<String> uploadImage(File image) async {
     final upload = await _post('/images/sign');
-    final request = http.MultipartRequest('POST', Uri.parse(upload['url']))
-      ..fields.addAll(Map<String, String>.from(upload['fields']))
-      ..files.add(await http.MultipartFile.fromPath('file', image.path));
+    final request =
+        http.MultipartRequest('POST', Uri.parse(upload['url']))
+          ..fields.addAll(Map<String, String>.from(upload['fields']))
+          ..files.add(await http.MultipartFile.fromPath('file', image.path));
 
     final response = await http.Response.fromStream(await request.send());
     if (response.statusCode != 200) {
@@ -53,7 +56,8 @@ class BackendService {
             'description': event['description'],
             'caption': event['caption'],
             'placeName': event['placeName'],
-            'placeAddress': event['placeAddress'],
+            if (event['timestamp'] case final Timestamp timestamp)
+              'time': DateFormat('HH:mm').format(timestamp.toDate()),
           },
       ],
     });

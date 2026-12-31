@@ -39,7 +39,6 @@ dependencies:
   google_sign_in: ^7.2.0
   fluttertoast: ^10.0.0
   cloud_firestore: ^6.9.0
-  google_fonts: ^8.2.1
   flutter_quill: ^11.5.1
   image_picker: ^1.2.3
   firebase_storage: ^13.5.0

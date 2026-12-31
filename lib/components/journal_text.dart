@@ -5,9 +5,9 @@ import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:pulsepages/theme.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
 
-/// Opens a saved journal, with colors that can be read on the dark background.
+/// Opens a saved journal, with colors that can be read on paper.
 quill.Document openJournal(String content) =>
-    quill.Document.fromJson(readableOnDark(jsonDecode(content)));
+    quill.Document.fromJson(readableOnPaper(jsonDecode(content)));
 
 /// The text of a journal, for reading.
 class JournalText extends StatefulWidget {
@@ -73,7 +73,7 @@ final journalStyles = quill.DefaultStyles(
     null,
   ),
   link: const TextStyle(
-    color: AppColors.cream,
+    color: AppColors.ink,
     decoration: TextDecoration.underline,
   ),
 );
@@ -84,7 +84,7 @@ TextStyle _text(double size, double height, {bool isTitle = false}) =>
       fontSize: size,
       height: height / size,
       fontWeight: isTitle ? FontWeight.w700 : FontWeight.w400,
-      color: isTitle ? AppColors.cream : AppColors.softCream,
+      color: isTitle ? AppColors.ink : AppColors.paperText,
       decoration: TextDecoration.none,
     );
 

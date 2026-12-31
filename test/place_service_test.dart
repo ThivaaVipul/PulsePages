@@ -108,11 +108,8 @@ void main() {
 
   test('tells a missing connection from a refusal', () async {
     final offline = MockClient((_) async => throw http.ClientException('off'));
-    await expectLater(
-      findPlace(client: offline),
-      failsWith('Check your connection'),
-    );
+    await expectLater(findPlace(client: offline), failsWith('No connection'));
     final refused = MockClient((_) async => http.Response('', 403));
-    await expectLater(findPlace(client: refused), failsWith('403'));
+    await expectLater(findPlace(client: refused), failsWith('not answering'));
   });
 }

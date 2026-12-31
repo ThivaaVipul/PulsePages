@@ -25,7 +25,7 @@ List<Map<String, dynamic>> parseJournalDelta(String? response) {
     if (item is! Map<String, dynamic> || item['insert'] is! String) {
       throw const FormatException('Every item needs an "insert" text');
     }
-    // The app has its own colors. The AI picks them for a white background.
+    // The app has its own colors.
     if (item['attributes'] case final Map attributes) {
       item['insert'] = _withoutBullet(item['insert'], attributes);
       attributes
@@ -48,9 +48,9 @@ List<Map<String, dynamic>> parseJournalDelta(String? response) {
   return delta;
 }
 
-/// Prepares a saved journal for the dark background. Older ones were made for a
-/// white background.
-List<dynamic> readableOnDark(List<dynamic> delta) => [
+/// Prepares a saved journal for the page. In older ones, the AI picked colors
+/// that can be too light to read.
+List<dynamic> readableOnPaper(List<dynamic> delta) => [
   for (final item in delta)
     if (item case {'attributes': final Map attributes})
       {
@@ -61,7 +61,7 @@ List<dynamic> readableOnDark(List<dynamic> delta) => [
             if (key != 'color' && key != 'background')
               key: value
             else if (key == 'color')
-              if (_lightEnough('$value') case final color?) key: color,
+              if (_darkEnough('$value') case final color?) key: color,
         },
       }
     else
@@ -74,21 +74,21 @@ Object? _withoutBullet(Object? text, Map attributes) =>
         ? text.replaceFirst(RegExp(r'^•\s*'), '')
         : text;
 
-/// Makes a color like #007bff lighter until it's readable. Returns null for
+/// Makes a color like #28a745 darker until it's readable. Returns null for
 /// black, greys and anything else, to use the normal text color.
-String? _lightEnough(String value) {
+String? _darkEnough(String value) {
   final match = RegExp(
     r'^#(?:[0-9a-fA-F]{2})?([0-9a-fA-F]{6})$',
   ).firstMatch(value);
   if (match == null) return null;
 
-  final background = AppColors.charcoal.computeLuminance() + 0.05;
   var color = HSLColor.fromColor(
     Color(0xFF000000 | int.parse(match[1]!, radix: 16)),
   );
   if (color.saturation < 0.1) return null;
-  while ((color.toColor().computeLuminance() + 0.05) / background < 4.5) {
-    color = color.withLightness((color.lightness + 0.05).clamp(0, 1));
+  final paper = AppColors.paper.computeLuminance() + 0.05;
+  while (paper / (color.toColor().computeLuminance() + 0.05) < 4.5) {
+    color = color.withLightness((color.lightness - 0.05).clamp(0, 1));
   }
   final rgb = color.toColor().toARGB32() & 0xFFFFFF;
   return '#${rgb.toRadixString(16).padLeft(6, '0')}';

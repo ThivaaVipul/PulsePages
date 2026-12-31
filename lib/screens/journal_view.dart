@@ -85,10 +85,29 @@ class JournalView extends StatelessWidget {
           child:
               content == null
                   ? _buildWithoutJournal()
-                  : _buildJournal(content, journal!.photos),
+                  : _buildPage(content, journal!.photos),
         ),
-        if (content != null) _buildActions(),
       ],
+    );
+  }
+
+  Widget _buildPage(String content, List<String> photos) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Theme(
+        data: paperTheme,
+        child: Material(
+          color: AppColors.paper,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              Expanded(child: _buildJournal(content, photos)),
+              _buildActions(),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -115,7 +134,7 @@ class JournalView extends StatelessWidget {
 
   Widget _buildActions() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
       child: SizedBox(
         width: double.infinity,
         child: Wrap(
@@ -128,7 +147,9 @@ class JournalView extends StatelessWidget {
             ),
             TextButton(
               onPressed: onDelete,
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.dangerOnPaper,
+              ),
               child: const Text('Delete'),
             ),
           ],
@@ -143,7 +164,7 @@ class JournalView extends StatelessWidget {
     if (isWriting) {
       message = const TrailMessage(
         title: 'Writing your journal…',
-        text: 'It can take a minute. You can use the app while you wait.',
+        text: 'You can keep using the app.',
         action: SizedBox.square(
           dimension: 24,
           child: CircularProgressIndicator(strokeWidth: 2.5),
@@ -152,7 +173,7 @@ class JournalView extends StatelessWidget {
     } else if (hasError) {
       message = TrailMessage(
         title: "Couldn't load this day",
-        text: 'Check your connection.',
+        text: 'Are you online?',
         action: FilledButton(
           onPressed: onReload,
           child: const Text('Try again'),
@@ -164,10 +185,7 @@ class JournalView extends StatelessWidget {
       final count = journal.events.length;
       message = TrailMessage(
         title: 'No journal yet',
-        text:
-            count == 1
-                ? 'You saved one event. The AI can write a journal from it.'
-                : 'You saved $count events. The AI can write a journal from them.',
+        text: count == 1 ? '1 event saved.' : '$count events saved.',
         action: FilledButton(
           onPressed: onWrite,
           child: const Text('Write my journal'),
@@ -176,12 +194,12 @@ class JournalView extends StatelessWidget {
     } else if (DateUtils.isSameDay(day, today)) {
       message = const TrailMessage(
         title: 'Nothing saved yet today',
-        text: 'Add what happened on Today. Your journal is written from it.',
+        text: 'Add something on Today first.',
       );
     } else {
       message = const TrailMessage(
-        title: 'Nothing saved on this day',
-        text: 'There are no events to write a journal from.',
+        title: 'Nothing saved',
+        text: 'No events on this day.',
       );
     }
     return Padding(
@@ -222,7 +240,7 @@ class _MonthButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: AppColors.field,
+            color: AppColors.glass,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Padding(

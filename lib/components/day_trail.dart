@@ -42,6 +42,7 @@ class RenderDayTrail extends RenderBox
   static const _spaceAbove = 60.0;
   static const _spaceBetween = 24.0;
   static const _spaceRight = 20.0;
+  static const _trail = Colors.white;
 
   bool _isEmpty;
   set isEmpty(bool value) {
@@ -147,13 +148,14 @@ class RenderDayTrail extends RenderBox
     final tailEnd = first + Offset(slope * tailHeight, -tailHeight);
 
     if (_isEmpty) {
-      _paintDashes(canvas, newest, tailEnd, AppColors.muted, (_) => (1, 14, 3));
-      final star = starPath(newest, 1.3);
-      canvas.drawPath(star, Paint()..color = AppColors.charcoal);
+      final up = tailEnd - newest;
+      // Starts above the star, which lets the sky through.
+      final start = newest + up / up.distance * 26;
+      _paintDashes(canvas, start, tailEnd, _trail, (_) => (1, 14, 3));
       canvas.drawPath(
-        star,
+        starPath(newest, 1.3),
         Paint()
-          ..color = AppColors.cream
+          ..color = AppColors.star
           ..style = PaintingStyle.stroke
           ..strokeJoin = StrokeJoin.round
           ..strokeWidth = 2.5,
@@ -170,16 +172,16 @@ class RenderDayTrail extends RenderBox
         canvas,
         previous,
         previous == first ? first : first - up / up.distance * 14,
-        AppColors.cream,
+        _trail,
         (_) => (42, 15, 4),
       );
-      canvas.drawLine(newest, previous, _line(AppColors.cream, 5));
+      canvas.drawLine(newest, previous, _line(_trail, 5));
     }
     _paintDashes(
       canvas,
       first,
       tailEnd,
-      AppColors.cream,
+      _trail,
       (left) => (max(1, 40 * left), 13, 2 + 2 * left),
     );
 
@@ -189,16 +191,7 @@ class RenderDayTrail extends RenderBox
         _stars[i],
         isNewest ? 1.3 : 0.62 + 0.2 * i / _stars.length,
       );
-      // A gap between the star and the trail.
-      canvas.drawPath(
-        star,
-        Paint()
-          ..color = AppColors.charcoal
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = 6,
-      );
-      canvas.drawPath(star, Paint()..color = AppColors.cream);
+      canvas.drawPath(star, Paint()..color = AppColors.star);
     }
   }
 

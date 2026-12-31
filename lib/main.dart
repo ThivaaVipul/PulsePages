@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:pulsepages/components/sky.dart';
 import 'package:pulsepages/screens/auth/login_page.dart';
 import 'package:pulsepages/screens/home_page.dart';
 import 'package:pulsepages/theme.dart';
@@ -28,19 +29,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'PulsePages',
-      theme: ThemeData(
-        primaryColor: Colors.amber,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.amber,
-          primary: Colors.amber,
-          secondary: Colors.orange,
-          onPrimary: Colors.white,
-          onSecondary: Colors.black,
-        ),
-        visualDensity: VisualDensity.adaptivePlatformDensity,
-        snackBarTheme: messageTheme,
-      ),
-
+      theme: skyTheme,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -73,7 +62,7 @@ class AuthWrapper extends StatelessWidget {
           return LoginPage();
         } else {
           // While checking, show a loading indicator
-          return Center(child: CircularProgressIndicator());
+          return const Sky(child: Center(child: CircularProgressIndicator()));
         }
       },
     );
