@@ -21,6 +21,15 @@ subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
 
+// This plugin compiles against Android 13, which is too old for its dependencies.
+subprojects {
+    if (name == "flutter_quick_video_encoder") {
+        plugins.withId("com.android.library") {
+            androidComponents.finalizeDsl { it.compileSdk = 37 }
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(':app')
 }

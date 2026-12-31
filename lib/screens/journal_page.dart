@@ -109,7 +109,6 @@ class _JournalPageState extends State<JournalPage> {
 
   void _share(String content, List<DayEvent> events) {
     final day = _day;
-    final name = 'pulse-pages-${DayStore.keyOf(day)}';
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -118,8 +117,7 @@ class _JournalPageState extends State<JournalPage> {
               day: day,
               title: splitJournal(content).title,
               events: events,
-              onShare: (pages) => ShareService.share(pages, name),
-              onSave: (pages) => ShareService.save(pages, name),
+              service: ShareService('pulse-pages-${DayStore.keyOf(day)}'),
             ),
       ),
     );

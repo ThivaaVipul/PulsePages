@@ -266,6 +266,26 @@ void main() {
       await comic.files!.single.readAsBytes(),
     );
     expect((picture.width, picture.height), (1080, 1440));
+
+    step('make a video of the comic');
+    share.shared.clear();
+    await tap(tester, find.text('Video'));
+    await tap(tester, find.text('Share'));
+    // The emulator is much slower than a phone.
+    await waitUntil(
+      tester,
+      () async => share.shared.isNotEmpty,
+      timeout: const Duration(minutes: 4),
+    );
+    final video = share.shared.single.files!.single;
+    expect(video.path, endsWith('pulse-pages-$today.mp4'));
+    expect(await video.length(), greaterThan(100000));
+    expect(
+      String.fromCharCodes((await video.readAsBytes()).sublist(4, 8)),
+      'ftyp',
+    );
+    await tap(tester, find.text('Save to gallery'));
+    await waitFor(tester, find.text('Saved to your gallery'));
     await tap(tester, find.byType(BackButton));
 
     step('save an edited journal');
@@ -365,8 +385,9 @@ Future<void> waitUntil(
   WidgetTester tester,
   Future<bool> Function() condition, {
   String what = 'condition',
+  Duration timeout = const Duration(seconds: 45),
 }) async {
-  final deadline = DateTime.now().add(const Duration(seconds: 45));
+  final deadline = DateTime.now().add(timeout);
   while (!await condition()) {
     if (DateTime.now().isAfter(deadline)) {
       final texts = find
