@@ -28,7 +28,10 @@ class FakeEvent extends Fake
 }
 
 void main() {
-  Future<FakeEvent> open(WidgetTester tester) async {
+  Future<FakeEvent> open(
+    WidgetTester tester, {
+    Map<String, dynamic> more = const {},
+  }) async {
     final event = FakeEvent();
     await tester.pumpWidget(
       MaterialApp(
@@ -42,9 +45,10 @@ void main() {
           MaterialPageRoute(
             builder:
                 (context) => EditEventPage(
-                  eventData: const {
+                  eventData: {
                     'description': 'Late train',
                     'caption': 'Almost home.',
+                    ...more,
                   },
                   eventRef: event,
                 ),
@@ -69,6 +73,8 @@ void main() {
     await tap(tester, find.text('Save'));
 
     expect(event.updated?['description'], 'Last train');
+    // It wasn't skipped, there was no question.
+    expect(event.updated, isNot(contains('answer')));
     // Left alone, in case the AI wrote one in the meantime.
     expect(event.updated, isNot(contains('caption')));
     expect(event.updated, isNot(contains('isOwnCaption')));
@@ -82,6 +88,16 @@ void main() {
     await tap(tester, find.text('Save'));
     expect(event.updated?['caption'], 'Home!');
     expect(event.updated?['isOwnCaption'], isTrue);
+  });
+
+  testWidgets('can answer the question later', (tester) async {
+    final event = await open(tester, more: {'question': 'Who was there?'});
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Who was there?'),
+      ' Nila ',
+    );
+    await tap(tester, find.text('Save'));
+    expect(event.updated?['answer'], 'Nila');
   });
 
   testWidgets('stays open when saving fails', (tester) async {

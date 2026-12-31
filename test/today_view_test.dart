@@ -34,6 +34,7 @@ void main() {
     Set<String> writingCaptions = const {},
     ValueChanged<DayEvent>? onOpen,
     ValueChanged<DayEvent>? onRetryCaption,
+    void Function(DayEvent event, String answer)? onAnswer,
     bool hasError = false,
   }) => tester.pumpWidget(
     MaterialApp(
@@ -47,6 +48,7 @@ void main() {
           onAdd: (_) async => true,
           onOpen: onOpen ?? (_) {},
           onRetryCaption: onRetryCaption ?? (_) {},
+          onAnswer: onAnswer ?? (_, _) {},
           onWriteJournal: () {},
         ),
       ),
@@ -160,6 +162,86 @@ void main() {
 
     await tester.tap(find.text('Call with my sister'));
     expect(opened, events.single);
+  });
+
+  group('a question', () {
+    DayEvent toys({String? answer, List<String> answers = const []}) =>
+        DayEvent(
+          id: 'toys',
+          description: 'Toys under my desk',
+          time: DateTime(2026, 12, 30, 21),
+          caption: 'A tiny astronaut waves',
+          question: 'Whose toys are these?',
+          answers: answers,
+          answer: answer,
+        );
+    const choices = ["They're mine", "A friend's", 'From the office'];
+    final question = find.text('Whose toys are these?');
+
+    testWidgets('can be answered with one tap, typed or skipped', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(390, 1200));
+      final said = <String>[];
+      Future<void> open() async {
+        await tester.pumpWidget(const SizedBox());
+        await show(tester, [
+          event(7, 'Tea'),
+          toys(answers: choices),
+        ], onAnswer: (event, answer) => said.add('${event.id}: $answer'));
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      await tester.tap(find.text("A friend's"));
+
+      await open();
+      await tester.tap(find.text('Type it…'));
+      await tester.pumpAndSettle();
+      // Nothing to send yet.
+      await tester.tap(find.text('OK'));
+      final field = find.widgetWithText(TextField, 'Your answer');
+      await tester.enterText(field, ' From my brother ');
+      await tester.tap(find.text('OK'));
+
+      await open();
+      await tester.tap(find.text('Skip'));
+      expect(said, ["toys: A friend's", 'toys: From my brother', 'toys: ']);
+    });
+
+    testWidgets('goes away when it was answered or is an old one', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(390, 1200));
+      await show(tester, [toys()]);
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
+      // Only typing is possible without choices.
+      expect(find.text('Your answer'), findsOneWidget);
+
+      for (final events in [
+        [toys(answer: '')],
+        [toys(answer: "They're mine")],
+        [toys(), event(22, 'Tea')],
+      ]) {
+        await show(tester, events);
+        await tester.pumpAndSettle();
+        expect(question, findsNothing);
+      }
+      await show(tester, [toys()], writingCaptions: {'toys'});
+      expect(question, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    // An overflow fails the test.
+    testWidgets('fits small screens with large text', (tester) async {
+      useScreen(tester, const Size(320, 568));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await show(tester, [toys(answers: choices)]);
+      await tester.pumpAndSettle();
+      expect(find.text('Skip'), findsOneWidget);
+    });
   });
 
   testWidgets('leaves out a caption the user removed', (tester) async {

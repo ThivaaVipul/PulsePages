@@ -172,7 +172,8 @@ class EventPrint extends StatelessWidget {
 
   Widget _buildSound({required bool isLeft}) {
     final sound = event.sound;
-    final text = sound != null ? '$sound!' : (isWriting ? '...' : null);
+    // Also when an answer changes the caption.
+    final text = isWriting ? '...' : (sound != null ? '$sound!' : null);
 
     return Positioned.fill(
       child: IgnorePointer(
@@ -210,8 +211,7 @@ class EventPrint extends StatelessWidget {
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Semantics(
-                                        label:
-                                            sound == null ? 'Thinking' : null,
+                                        label: isWriting ? 'Thinking' : null,
                                         child: StickerText(
                                           text,
                                           size: isLarge ? 52 : 34,

@@ -35,7 +35,14 @@ class JournalWriter {
       final reply = await BackendService.generateJournal(events);
       final List<Map<String, dynamic>> content;
       try {
-        content = parseJournalDelta(reply);
+        content = markEvents(parseJournalDelta(reply.journal), [
+          for (final numbers in reply.paragraphs)
+            [
+              for (final number in numbers)
+                if (number >= 1 && number <= saved.docs.length)
+                  saved.docs[number - 1].id,
+            ],
+        ]);
       } on FormatException catch (e) {
         debugPrint('Could not read the journal: $e');
         return "Couldn't write it. Try again.";

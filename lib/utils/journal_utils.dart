@@ -48,6 +48,34 @@ List<Map<String, dynamic>> parseJournalDelta(String? response) {
   return delta;
 }
 
+/// The mark on a paragraph with the ids of its events, so the page can show
+/// their pictures there. The editor keeps it when the text is changed.
+const eventMark = 'event';
+
+/// Marks the paragraphs of a new journal. [ids] has the events of each one.
+List<Map<String, dynamic>> markEvents(
+  List<Map<String, dynamic>> delta,
+  List<List<String>> ids,
+) {
+  var paragraph = 0;
+  return [
+    for (final item in delta)
+      if (item case {'insert': final String text}
+          when !item.containsKey('attributes') &&
+              text.endsWith('\n') &&
+              text.trim().isNotEmpty &&
+              paragraph < ids.length &&
+              ids[paragraph++].isNotEmpty) ...[
+        {'insert': text.substring(0, text.length - 1)},
+        {
+          'insert': '\n',
+          'attributes': {eventMark: ids[paragraph - 1].join(',')},
+        },
+      ] else
+        item,
+  ];
+}
+
 /// Prepares a saved journal for the page. In older ones, the AI picked colors
 /// that can be too light to read.
 List<dynamic> readableOnPaper(List<dynamic> delta) => [

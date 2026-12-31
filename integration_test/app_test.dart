@@ -105,6 +105,7 @@ void main() {
 
     step('add an event with a photo and a place');
     services.aiReply = 'Fresh crab by the sea.';
+    services.aiQuestion = 'Who was there?';
     await enterText(tester, composer, 'Lunch at the beach');
     await tap(tester, find.byTooltip('Add a photo'));
     await tap(tester, find.text('Choose from gallery'));
@@ -131,7 +132,25 @@ void main() {
       'imageUrl': event['imageUrl'],
       'usedPictures': [],
       'usedSounds': [],
+      'canAsk': true,
+      'asked': [],
     });
+
+    step('answer the question of the AI');
+    services
+      ..aiReply = 'Crab with my friends.'
+      ..aiQuestion = null;
+    await tap(tester, find.text('Friends'));
+    await waitFor(tester, find.text('Crab with my friends.'));
+    expect(find.text('Who was there?'), findsNothing);
+    event = (await events.get()).docs.single;
+    expect(event['answer'], 'Friends');
+    expect(event['question'], 'Who was there?');
+    expect(event['caption'], 'Crab with my friends.');
+    final answered = services.aiRequests.last;
+    expect(answered['question'], 'Who was there?');
+    expect(answered['answer'], 'Friends');
+    expect(answered, isNot(contains('canAsk')));
 
     step('replace the photo');
     await tap(tester, find.text('Lunch at the beach'));
@@ -142,7 +161,7 @@ void main() {
 
     event = (await events.get()).docs.single;
     expect(event['imageUrl'], endsWith('/$folder/photo2.png'));
-    expect(event['caption'], 'Fresh crab by the sea.');
+    expect(event['caption'], 'Crab with my friends.');
     // It was about the old photo.
     expect(event['photo'], isNull);
     expect(services.imageLog, [
@@ -193,6 +212,7 @@ void main() {
     // The first event has a photo, so only its sound is taken.
     expect(services.aiRequests.last['usedPictures'], isEmpty);
     expect(services.aiRequests.last['usedSounds'], ['Crunch']);
+    expect(services.aiRequests.last['asked'], ['Who was there?']);
     expect(services.placeLookups, 1);
 
     step('try the caption again');
@@ -208,10 +228,17 @@ void main() {
     await FirebaseFirestore.instance
         .doc('journals/${user.uid}/$yesterday/journal')
         .set({'content': journalReply('Yesterday')});
-    services.aiReply = journalReply('A day by the sea');
+    services
+      ..aiReply = journalReply('A day by the sea')
+      ..aiParagraphs = [
+        [1],
+      ];
     await tap(tester, find.text('Write journal'));
     await waitFor(tester, moreButton);
-    expect((await journal.get())['content'], contains('A day by the sea'));
+    final content = (await journal.get())['content'] as String;
+    expect(content, contains('A day by the sea'));
+    // So its picture is next to the text about it.
+    expect(content, contains('{"event":"${event.id}"}'));
 
     step('mark the days with a journal');
     await waitUntil(
@@ -223,7 +250,9 @@ void main() {
     final written = services.aiRequests.last['events'] as List;
     expect(written, hasLength(2));
     // The AI's own captions aren't facts.
-    expect('$written', isNot(contains('Fresh crab')));
+    expect('$written', isNot(contains('Crab with my friends')));
+    // What the user said is one.
+    expect(written.first['answer'], 'Friends');
 
     step('ask before replacing the journal');
     final requestsBefore = services.aiRequests.length;
@@ -457,8 +486,11 @@ Future<void> writeAgain(WidgetTester tester) async {
 Finder inDialog(String text) =>
     find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
 
-Future<void> openEvent(WidgetTester tester, DocumentReference event) async {
-  final data = (await event.get()).data() as Map<String, dynamic>;
+Future<void> openEvent(
+  WidgetTester tester,
+  DocumentReference<Map<String, dynamic>> event,
+) async {
+  final data = (await event.get()).data()!;
   // Otherwise the next step can find a button on the page that is closing.
   await waitUntil(
     tester,

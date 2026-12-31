@@ -57,6 +57,12 @@ class FakeServices extends HttpOverrides {
   /// The AI reply, or null to answer with an error.
   String? aiReply;
 
+  /// What the AI would like to know about the next event.
+  String? aiQuestion;
+
+  /// The events of each paragraph in the journal of the AI.
+  List<List<int>> aiParagraphs = const [];
+
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     return super.createHttpClient(context)
@@ -143,9 +149,13 @@ class FakeServices extends HttpOverrides {
           'caption': aiReply,
           'sound': 'Crunch',
           'picture': 'seafood',
+          if (body['canAsk'] == true) ...{
+            'question': aiQuestion,
+            'answers': aiQuestion == null ? [] : ['Friends', 'Family'],
+          },
         });
       case '/journal':
-        _json(response, {'journal': aiReply});
+        _json(response, {'journal': aiReply, 'paragraphs': aiParagraphs});
     }
   }
 

@@ -33,13 +33,17 @@ class BackendService {
   }
 
   /// Returns the caption, sound and picture of an event, and what its photo
-  /// shows.
+  /// shows. If the AI may ask ([canAsk]), there's also a question with answers.
   static Future<Map<String, dynamic>> generateCaption({
     required String description,
     String? placeName,
     String? imageUrl,
     List<String> usedPictures = const [],
     List<String> usedSounds = const [],
+    bool canAsk = false,
+    List<String> asked = const [],
+    String? question,
+    String? answer,
   }) async {
     final reply = await _post('/caption', {
       'description': description,
@@ -47,17 +51,24 @@ class BackendService {
       'imageUrl': imageUrl,
       'usedPictures': usedPictures,
       'usedSounds': usedSounds,
+      if (canAsk) ...{'canAsk': true, 'asked': asked},
+      if (answer != null) ...{'question': question, 'answer': answer},
     });
     return {
       'photo': reply['photo'],
       'caption': reply['caption'],
       'sound': reply['sound'],
       'picture': reply['picture'],
+      if (canAsk) ...{
+        'question': reply['question'],
+        'answers': reply['answers'] ?? const [],
+      },
     };
   }
 
-  /// Returns the AI's reply, see parseJournalDelta.
-  static Future<String> generateJournal(
+  /// Returns the AI's reply, see parseJournalDelta, and the numbers of the
+  /// events that each paragraph is about, starting at 1.
+  static Future<({String journal, List<List<int>> paragraphs})> generateJournal(
     List<Map<String, dynamic>> events,
   ) async {
     final reply = await _post('/journal', {
@@ -68,13 +79,24 @@ class BackendService {
             // What the AI wrote itself isn't something that happened.
             if (event['isOwnCaption'] == true) 'note': event['caption'],
             'photo': event['photo'],
+            if (event['answer'] case final String answer
+                when answer.isNotEmpty) ...{
+              'question': event['question'],
+              'answer': answer,
+            },
             'placeName': event['placeName'],
             if (event['timestamp'] case final Timestamp timestamp)
               'time': DateFormat('HH:mm').format(timestamp.toDate()),
           },
       ],
     });
-    return reply['journal'];
+    return (
+      journal: reply['journal'] as String,
+      paragraphs: [
+        for (final events in reply['paragraphs'] as List? ?? const [])
+          [...(events as List).cast<int>()],
+      ],
+    );
   }
 
   static Future<Map<String, dynamic>> _post(
