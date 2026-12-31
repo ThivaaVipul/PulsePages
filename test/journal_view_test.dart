@@ -87,7 +87,7 @@ void main() {
 
   testWidgets("can't be changed while it's being written", (tester) async {
     await show(tester, const JournalDay(content: content), isWriting: true);
-    expect(find.text('Writing your journal…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Writing your journal'), findsOneWidget);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Write again'), findsNothing);
   });
@@ -113,5 +113,7 @@ void main() {
     await show(tester, JournalDay(content: content, events: [event]));
     await show(tester, JournalDay(events: [event]));
     await show(tester, null, hasError: true);
+    await show(tester, JournalDay(events: [event]), isWriting: true);
+    await tester.pump(const Duration(seconds: 7));
   });
 }

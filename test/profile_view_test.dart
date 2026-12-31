@@ -34,4 +34,12 @@ void main() {
     await show(tester, name: '');
     expect(find.text('nila@example.com'), findsOneWidget);
   });
+
+  test('asks Google for a large photo', () {
+    const google = 'https://lh3.googleusercontent.com/a/abc';
+    expect(largePhoto('$google=s96-c'), '$google=s600-c');
+    expect(largePhoto(google), google);
+    expect(largePhoto('https://example.com/a=s96-c'), endsWith('=s96-c'));
+    expect(largePhoto(null), isNull);
+  });
 }

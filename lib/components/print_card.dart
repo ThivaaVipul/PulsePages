@@ -61,8 +61,9 @@ class PrintCard extends StatelessWidget {
 /// The small yellow box of a comic that says when or where.
 class ComicTag extends StatelessWidget {
   final String text;
+  final double size;
 
-  const ComicTag(this.text, {super.key});
+  const ComicTag(this.text, {super.key, this.size = 14});
 
   @override
   Widget build(BuildContext context) {
@@ -72,11 +73,14 @@ class ComicTag extends StatelessWidget {
         border: Border.fromBorderSide(inkSide),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 3, 8, 3),
+        padding: EdgeInsets.symmetric(
+          horizontal: size * 0.55,
+          vertical: size * 0.22,
+        ),
         child: Text(
           text,
-          style: const TextStyle(
-            fontSize: 14,
+          style: TextStyle(
+            fontSize: size,
             height: 1.2,
             fontWeight: FontWeight.w700,
           ),

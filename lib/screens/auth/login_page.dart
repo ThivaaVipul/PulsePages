@@ -111,6 +111,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     return AuthLayout(
       title: 'Pulse Pages',
+      progress: isLoading ? 'Logging you in…' : null,
       children: [
         AuthField(
           controller: emailController,
@@ -122,12 +123,8 @@ class _LoginPageState extends State<LoginPage> {
           label: 'Password',
           isPassword: true,
         ),
-        AuthButton(
-          label: 'Log in',
-          isLoading: isLoading,
-          onPressed: _signInWithEmailPassword,
-        ),
-        GoogleButton(onPressed: isLoading ? null : _signInWithGoogle),
+        AuthButton(label: 'Log in', onPressed: _signInWithEmailPassword),
+        GoogleButton(onPressed: _signInWithGoogle),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           children: [

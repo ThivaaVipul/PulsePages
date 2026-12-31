@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:pulsepages/models/day_event.dart';
+import 'package:pulsepages/models/pictures.dart';
 import 'package:pulsepages/services/backend_service.dart';
 
 /// Asks the AI for captions after an event is saved, so nobody has to wait.
@@ -20,10 +22,17 @@ class CaptionWriter {
     writing.value = {...writing.value, event.id};
 
     try {
+      final today = await _others(event);
       final caption = await BackendService.generateCaption(
         description: description,
         placeName: placeName,
         imageUrl: imageUrl,
+        // So the day doesn't have the same drawing twice.
+        usedPictures: [
+          for (final other in today)
+            if (other.imageUrl == null) pictureFor(other),
+        ],
+        usedSounds: [...today.map((other) => other.sound).nonNulls],
       );
       // The event can be deleted or get its own caption in the meantime.
       final current = await event.get();
@@ -36,5 +45,16 @@ class CaptionWriter {
     } finally {
       writing.value = {...writing.value}..remove(event.id);
     }
+  }
+
+  /// The other events of the same day. The phone already has them.
+  static Future<List<DayEvent>> _others(
+    DocumentReference<Map<String, dynamic>> event,
+  ) async {
+    final day = await event.parent.get(const GetOptions(source: Source.cache));
+    return [
+      for (final other in day.docs)
+        if (other.id != event.id) DayEvent.fromMap(other.id, other.data()),
+    ];
   }
 }

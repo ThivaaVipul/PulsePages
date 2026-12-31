@@ -6,6 +6,7 @@ import 'package:pulsepages/components/comic_button.dart';
 import 'package:pulsepages/components/desk_note.dart';
 import 'package:pulsepages/components/event_composer.dart';
 import 'package:pulsepages/components/event_print.dart';
+import 'package:pulsepages/components/opening_scene.dart';
 import 'package:pulsepages/components/screen_header.dart';
 import 'package:pulsepages/models/day_event.dart';
 
@@ -68,9 +69,7 @@ class TodayView extends StatelessWidget {
       );
     }
     if (events == null) {
-      return const Center(
-        child: CircularProgressIndicator(color: Colors.white),
-      );
+      return const OpeningScene(text: 'Opening your day…');
     }
     if (events.isEmpty) {
       return const DeskNote(

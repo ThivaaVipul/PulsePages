@@ -4,6 +4,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/screens/edit_event_page.dart';
 
 /// Records what the page does to the event it was opened with.
@@ -29,7 +30,12 @@ class FakeEvent extends Fake
 void main() {
   Future<FakeEvent> open(WidgetTester tester) async {
     final event = FakeEvent();
-    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MessageHost(child: child!),
+        home: const Scaffold(),
+      ),
+    );
     tester
         .state<NavigatorState>(find.byType(Navigator))
         .push(
@@ -65,8 +71,17 @@ void main() {
     expect(event.updated?['description'], 'Last train');
     // Left alone, in case the AI wrote one in the meantime.
     expect(event.updated, isNot(contains('caption')));
+    expect(event.updated, isNot(contains('isOwnCaption')));
     expect(find.text('Event saved'), findsOneWidget);
     expect(find.byType(EditEventPage), findsNothing);
+  });
+
+  testWidgets('remembers that the user wrote the caption', (tester) async {
+    final event = await open(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Caption'), 'Home!');
+    await tap(tester, find.text('Save'));
+    expect(event.updated?['caption'], 'Home!');
+    expect(event.updated?['isOwnCaption'], isTrue);
   });
 
   testWidgets('stays open when saving fails', (tester) async {

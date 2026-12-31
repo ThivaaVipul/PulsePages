@@ -13,6 +13,7 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/intl.dart';
 import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/main.dart' as app;
 import 'package:pulsepages/screens/auth/login_page.dart';
 import 'package:pulsepages/screens/edit_event_page.dart';
@@ -339,9 +340,7 @@ Future<void> waitFor(WidgetTester tester, Finder finder) => waitUntil(
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await waitFor(tester, finder);
   // Messages from the previous step can cover buttons.
-  tester
-      .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
-      .removeCurrentSnackBar();
+  hideMessage(tester.element(find.byType(Navigator).first));
   // Let page transitions finish, so the button is where it will be tapped.
   await tester.pump(const Duration(milliseconds: 600));
   await tester.ensureVisible(finder);

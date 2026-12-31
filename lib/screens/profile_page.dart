@@ -52,7 +52,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     ? ''
                     : name.data ?? '',
             email: _user?.email ?? '',
-            photoUrl: _user?.photoURL,
+            photoUrl: largePhoto(_user?.photoURL),
             onLogOut: _logOut,
           ),
     );

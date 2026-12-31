@@ -9,6 +9,7 @@ import 'package:pulsepages/components/notebook.dart';
 import 'package:pulsepages/components/print_card.dart';
 import 'package:pulsepages/components/screen_header.dart';
 import 'package:pulsepages/components/sticker_text.dart';
+import 'package:pulsepages/components/writing_scene.dart';
 import 'package:pulsepages/models/day_event.dart';
 import 'package:pulsepages/screens/photo_page.dart';
 import 'package:pulsepages/theme.dart';
@@ -125,13 +126,9 @@ class JournalView extends StatelessWidget {
   Widget _buildWithoutJournal() {
     final journal = this.journal;
     if (isWriting) {
-      return const DeskNote(
-        picture: 'pencil',
-        background: 1,
-        sound: 'Scribble!',
-        title: 'Writing your journal…',
-        text: 'You can keep using the app.',
-        action: CircularProgressIndicator(),
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        child: WritingScene(events: journal?.events ?? const []),
       );
     }
     if (hasError) {

@@ -142,6 +142,7 @@ class _SignUpPageState extends State<SignUpPage> {
   Widget build(BuildContext context) {
     return AuthLayout(
       title: 'Create account',
+      progress: isLoading ? 'Making your account…' : null,
       children: [
         AuthField(controller: usernameController, label: 'Name'),
         AuthField(
@@ -159,12 +160,8 @@ class _SignUpPageState extends State<SignUpPage> {
           label: 'Password again',
           isPassword: true,
         ),
-        AuthButton(
-          label: 'Sign up',
-          isLoading: isLoading,
-          onPressed: _signUpWithEmailPassword,
-        ),
-        GoogleButton(onPressed: isLoading ? null : _signInWithGoogle),
+        AuthButton(label: 'Sign up', onPressed: _signUpWithEmailPassword),
+        GoogleButton(onPressed: _signInWithGoogle),
         TextButton(
           onPressed:
               () => Navigator.pushReplacement(

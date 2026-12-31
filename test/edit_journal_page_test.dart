@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/screens/edit_journal_page.dart';
 
 void main() {
@@ -12,6 +13,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => MessageHost(child: child!),
         localizationsDelegates:
             FlutterQuillLocalizations.localizationsDelegates,
         home: Builder(
