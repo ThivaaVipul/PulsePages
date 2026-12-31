@@ -1,0 +1,118 @@
+import 'package:pulsepages/models/day_event.dart';
+
+/// The drawings in assets/pictures, from OpenMoji. The backend has the same
+/// list for the AI, in backend/src/pictures.js.
+///
+/// The words are for events the AI hasn't picked a drawing for.
+const pictures = {
+  'tea': 'tea coffee cafe',
+  'meal': 'lunch dinner breakfast ate eat food restaurant meal',
+  'rice': 'rice curry kottu hoppers',
+  'noodles': 'noodles soup ramen',
+  'bread': 'bread toast sandwich',
+  'pizza': 'pizza',
+  'burger': 'burger',
+  'seafood': 'crab fish prawn prawns seafood',
+  'cake': 'cake dessert',
+  'icecream': 'icecream ice',
+  'fruit': 'fruit apple mango banana',
+  'drink': 'juice drink water',
+  'cooking': 'cook cooked cooking kitchen',
+  'book': 'book read reading novel',
+  'study': 'study studied studying homework exam test class wrote notes',
+  'school': 'school college university campus',
+  'graduation': 'graduation graduated degree results',
+  'laptop': 'laptop computer code coding coded programming website app',
+  'bug': 'bug bugs fixed error',
+  'phone': 'phone text message',
+  'call': 'call called',
+  'email': 'email mail letter',
+  'meeting': 'meeting talk talked chat interview',
+  'idea': 'idea plan planned',
+  'work': 'work office job',
+  'money': 'money salary paid bank',
+  'shopping': 'shopping shop bought buy market mall',
+  'bus': 'bus',
+  'car': 'car drive drove taxi',
+  'motorbike': 'motorbike scooter bike',
+  'bicycle': 'bicycle cycling',
+  'train': 'train station',
+  'plane': 'flight plane airport flew',
+  'walk': 'walk walked walking',
+  'run': 'run running ran jog',
+  'hike': 'hike hiking climb climbed',
+  'gym': 'gym workout exercise training',
+  'yoga': 'yoga meditation meditate relaxed',
+  'football': 'football soccer',
+  'cricket': 'cricket',
+  'basketball': 'basketball',
+  'badminton': 'badminton tennis',
+  'swimming': 'swim swimming pool',
+  'sea': 'sea beach ocean waves',
+  'island': 'island holiday vacation',
+  'mountain': 'mountain hill hills',
+  'tree': 'tree park forest garden',
+  'flower': 'flower flowers plant plants',
+  'rain': 'rain rainy rained storm',
+  'morning': 'sunrise morning',
+  'sun': 'sun sunny hot',
+  'sunset': 'sunset evening',
+  'night': 'night moon',
+  'stars': 'stars star',
+  'dog': 'dog puppy',
+  'cat': 'cat kitten',
+  'bird': 'bird birds',
+  'music': 'music song songs sang singing concert',
+  'headphones': 'headphones podcast playlist',
+  'guitar': 'guitar band',
+  'movie': 'movie film cinema theatre',
+  'tv': 'tv series show netflix episode',
+  'game': 'game games gaming played',
+  'camera': 'photo photos camera picture',
+  'art': 'paint painted painting drew drawing design art',
+  'party': 'party celebrated celebration festival',
+  'birthday': 'birthday',
+  'gift': 'gift present surprise',
+  'love': 'love date anniversary',
+  'friends': 'friend friends',
+  'family': 'family mother father mom dad amma parents sister brother',
+  'baby': 'baby',
+  'home': 'home house room',
+  'cleaning': 'clean cleaned cleaning laundry washed',
+  'bath': 'shower bath',
+  'sleep': 'sleep slept nap tired bed woke',
+  'medicine': 'medicine sick fever ill headache',
+  'hospital': 'hospital doctor dentist clinic',
+  'haircut': 'haircut salon barber',
+  'temple': 'temple kovil',
+  'church': 'church',
+  'mosque': 'mosque',
+  'tools': 'repair repaired tools broken broke',
+  'trophy': 'won win trophy award prize',
+  'goal': 'goal finished done completed',
+  'late': 'late waited waiting alarm',
+  'map': 'trip travel travelled tour',
+  'fire': 'fire bbq',
+  'sad': 'sad cried cry lost',
+  'angry': 'angry argument fight',
+  'happy': 'happy laughed fun',
+  'pencil': 'write writing diary journal',
+};
+
+String pictureAsset(String name) => 'assets/pictures/$name.svg';
+
+/// The name of the drawing for an event without a photo.
+String pictureFor(DayEvent event) {
+  if (pictures.containsKey(event.picture)) return event.picture!;
+
+  final words = event.description.toLowerCase().split(RegExp(r'[^a-z]+'));
+  for (final MapEntry(:key, :value) in pictures.entries) {
+    if (value.split(' ').any(words.contains)) return key;
+  }
+  return switch (event.time.hour) {
+    >= 5 && < 10 => 'morning',
+    >= 10 && < 17 => 'sun',
+    >= 17 && < 20 => 'sunset',
+    _ => 'night',
+  };
+}

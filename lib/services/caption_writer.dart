@@ -28,7 +28,7 @@ class CaptionWriter {
       // The event can be deleted or get its own caption in the meantime.
       final current = await event.get();
       if (current.exists && current.data()?['caption'] == null) {
-        await event.update({'caption': caption});
+        await event.update(caption);
       }
     } catch (e) {
       // The caption stays empty, and the event shows "Try again".

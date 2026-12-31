@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulsepages/components/calendar_bar.dart';
+import 'package:pulsepages/theme.dart';
 
 void main() {
   Future<void> show(
@@ -26,8 +27,8 @@ void main() {
   /// The numbers of the highlighted days.
   List<String?> highlighted(WidgetTester tester) => [
     for (final text in tester.widgetList<Text>(find.byType(Text)))
-      if (text.style?.color == Colors.white &&
-          text.style?.fontWeight == FontWeight.bold)
+      if (text.style?.color == AppColors.ink &&
+          int.tryParse(text.data!) != null)
         text.data,
   ];
 
@@ -49,8 +50,8 @@ void main() {
       selected: DateTime(2026, 11, 5),
       lastDay: DateTime(2026, 11, 30),
     );
-    expect(highlighted(tester), ['05']);
-    expect(find.text('05').hitTestable(), findsOneWidget);
+    expect(highlighted(tester), ['5']);
+    expect(find.text('5').hitTestable(), findsOneWidget);
   });
 
   testWidgets('reports the tapped day', (tester) async {

@@ -70,7 +70,10 @@ class FakeServices extends HttpOverrides {
   }
 
   Future<void> _handle(HttpRequest request) async {
-    final body = await request.fold<List<int>>([], (all, part) => all..addAll(part));
+    final body = await request.fold<List<int>>(
+      [],
+      (all, part) => all..addAll(part),
+    );
     final path = request.uri.path;
     final response = request.response;
 
@@ -98,6 +101,10 @@ class FakeServices extends HttpOverrides {
     } else if (path.endsWith('.png')) {
       response.headers.contentType = ContentType('image', 'png');
       response.add(photo);
+    } else if (path == '/reverse' &&
+        '${request.headers.value('user-agent')}'.startsWith('Dart')) {
+      // The real one also refuses apps that don't say who they are.
+      response.statusCode = HttpStatus.forbidden;
     } else if (path == '/reverse') {
       placeLookups++;
       _json(response, {
@@ -130,7 +137,11 @@ class FakeServices extends HttpOverrides {
         response.statusCode = HttpStatus.badGateway;
         _json(response, {'error': 'The AI is not available right now'});
       case '/caption':
-        _json(response, {'caption': aiReply});
+        _json(response, {
+          'caption': aiReply,
+          'sound': 'Crunch',
+          'picture': 'seafood',
+        });
       case '/journal':
         _json(response, {'journal': aiReply});
     }
@@ -193,6 +204,10 @@ class FakePermissions extends PermissionHandlerPlatform {
 }
 
 class FakeLocation extends GeolocatorPlatform {
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.whileInUse;
+
   @override
   Future<Position> getCurrentPosition({
     LocationSettings? locationSettings,

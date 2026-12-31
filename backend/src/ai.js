@@ -1,54 +1,121 @@
 import { HttpError } from './http_error.js';
 import { fetchSmallImage } from './images.js';
+import { PICTURES } from './pictures.js';
 
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 
 // One per attempt. The last one is a backup in case the first model is gone.
-const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const CAPTION_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+// Writes better but slower, which is fine for one page a day.
+const JOURNAL_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const MAX_EVENTS = 50;
+
+const CAPTION_RULES = `You turn moments of a private diary into comic panels. The user says what happened, and you answer with exactly three lines:
+
+Caption: one sentence under the panel
+Sound: one sound word, like in a comic
+Picture: the name of the drawing that fits best
+
+Rules for the caption:
+- At most 12 words. Shorter is better.
+- Sound like the user talking to themselves. Plain, everyday words.
+- Don't repeat what they wrote. With a photo, pick one small thing you can see in it.
+- Only use what you are given. Never make up feelings, people, weather, sounds or reasons.
+- No emoji, hashtags, quotation marks or exclamation marks.
+- Write in the language of the user's text.
+
+Rules for the sound:
+- One word of 3 to 8 letters from A to Z, no punctuation. For example: tea is Slurp, a walk by the sea is Whoosh, a fixed bug is Splat, typing is Clack.
+- It has to fit what happened. For something sad or serious, use a quiet one like Sigh or Hush.
+
+Choose the picture from: ${PICTURES.join(', ')}`;
+
+const JOURNAL_RULES = `You write the diary page of the user's day, as the user, from the events they saved.
+
+Rules:
+- The first line is a title of at most 5 words, about something specific that happened.
+- Then 1 to 3 short paragraphs. About 20 words for each event, and never more than 120 words in total.
+- Follow the order of the events. Say "in the morning" or "around noon", not exact times.
+- Short sentences and plain, everyday words, like a real person's diary.
+- Only use what you are given. Never make up feelings, people, weather, talks or reasons. When there is little to say, write less.
+- Don't start with "Today", and don't end with a lesson, a summary or thanks for the day.
+- No emoji, lists, headings, links or Markdown.
+- Write in the language the user writes in.
+
+Reply with the title and the paragraphs only, with an empty line between them.`;
 
 export async function writeCaption(body, userId, env) {
   const description = text(body.description);
   if (!description) throw new HttpError(400, 'A description is required');
 
-  let content;
+  const placeName = text(body.placeName);
+  const event = `What happened: ${description}${placeName ? `\nPlace: ${placeName}` : ''}`;
+  let content = event;
   if (body.imageUrl) {
     const image = await fetchSmallImage(body.imageUrl, userId, env);
     content = [
-      {
-        type: 'text',
-        text: `Provide a detailed **single** description of this image as you are the one journaling the events on your day. My description: ${description}. Do not list multiple options. Describe the main subject in a concise, informative, and natural manner. Keep it under 50 words.`,
-      },
+      { type: 'text', text: event },
       { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } },
     ];
-  } else {
-    const placeName = text(body.placeName);
-    content = `Generate a single, well-structured caption based on the following event description${placeName ? ' and location' : ''}.
-The caption should be engaging, vivid, and descriptive, yet concise.
-Avoid multiple options or formatting styles, return only **one** refined caption.
-Avoid adding random date and location details.
-
-**Event Description:** "${description}"${placeName ? `\n**Event Location:** "${placeName}"` : ''}
-
-Ensure the response is natural, human-like, and under 50 words as you are writing your daily journal.`;
   }
-  return { caption: await askAi(content, 1000, env) };
+  return toPanel(await askAi(CAPTION_MODELS, CAPTION_RULES, content, 1000, env));
 }
 
 export async function writeJournal(body, _userId, env) {
   if (!Array.isArray(body.events) || body.events.length === 0) {
     throw new HttpError(400, 'At least one event is required');
   }
-  const summaries = body.events
-    .slice(0, MAX_EVENTS)
-    .map(
-      (event) => `**Event Description:** ${text(event?.description)}
-**Caption:** ${text(event?.caption) || 'No Caption'}
-**PlaceName:** ${text(event?.placeName) || 'No PlaceName'}
-**Address:** ${text(event?.placeAddress) || 'No Address'}`,
-    )
-    .join('\n\n');
-  return { journal: await askAi(journalPrompt(summaries), 8000, env) };
+  const events = body.events.slice(0, MAX_EVENTS).map((event, index) =>
+    [
+      `Event ${index + 1}: ${text(event?.description)}`,
+      ['Time', event?.time],
+      ['Place', event?.placeName],
+      ['Caption', event?.caption],
+    ]
+      .map((line) => (Array.isArray(line) ? text(line[1]) && `${line[0]}: ${text(line[1])}` : line))
+      .filter(Boolean)
+      .join('\n'),
+  );
+  const page = await askAi(JOURNAL_MODELS, JOURNAL_RULES, events.join('\n\n'), 4000, env);
+  return { journal: JSON.stringify(toDelta(page)) };
+}
+
+/** Reads the three lines. The sound and the picture are null if they can't be used. */
+function toPanel(reply) {
+  const parts = { caption: '', sound: '', picture: '' };
+  let current = 'caption';
+  for (const line of reply.split('\n')) {
+    const [, name, value] = line.match(/^[\s*#-]*(caption|sound|picture)[\s*]*:[\s*]*(.*)$/i) ?? [null, null, line];
+    if (name) current = name.toLowerCase();
+    parts[current] += ` ${value}`;
+  }
+  const sound = parts.sound.replace(/[\s!.*"]/g, '');
+  const picture = parts.picture.replace(/[^a-z]/gi, '').toLowerCase();
+  return {
+    caption: plain(parts.caption.replace(/\s+/g, ' ')),
+    sound: /^[a-z]{2,10}$/i.test(sound) ? sound : null,
+    picture: PICTURES.includes(picture) ? picture : null,
+  };
+}
+
+/** Turns the page into the format of the app's editor (a Quill delta). */
+function toDelta(page) {
+  const lines = page.split('\n').map(plain).filter(Boolean);
+  const title = lines.length > 1 ? lines.shift() : null;
+  return [
+    ...(title ? [{ insert: title }, { insert: '\n', attributes: { header: 1 } }] : []),
+    ...lines.map((line) => ({ insert: `${line}\n` })),
+  ];
+}
+
+/** Removes Markdown and quotes around a line, in case the AI adds them anyway. */
+function plain(line) {
+  return line
+    .trim()
+    .replace(/^#+\s*/, '')
+    .replace(/\*\*/g, '')
+    .replace(/^["“](.*)["”]$/, '$1')
+    .trim();
 }
 
 function text(value) {
@@ -56,8 +123,8 @@ function text(value) {
 }
 
 // maxTokens also has to cover the model's thinking, which isn't in the reply.
-async function askAi(content, maxTokens, env) {
-  for (const [index, model] of MODELS.entries()) {
+async function askAi(models, rules, content, maxTokens, env) {
+  for (const [index, model] of models.entries()) {
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
@@ -67,61 +134,24 @@ async function askAi(content, maxTokens, env) {
       body: JSON.stringify({
         model,
         reasoning_effort: 'low',
-        messages: [{ role: 'user', content }],
-        temperature: 0.7,
+        messages: [
+          { role: 'system', content: rules },
+          { role: 'user', content },
+        ],
         max_tokens: maxTokens,
       }),
     });
     if (response.ok) {
-      const reply = (await response.json()).choices?.[0]?.message?.content;
-      if (typeof reply === 'string' && reply.trim()) return reply.trim();
-      console.warn('The AI reply was empty');
+      const choice = (await response.json()).choices?.[0];
+      const reply = choice?.message?.content;
+      const isComplete = choice?.finish_reason !== 'length';
+      if (isComplete && typeof reply === 'string' && reply.trim()) return reply.trim();
+      console.warn('The AI reply was empty or cut off');
     } else {
       console.warn('Gemini failed:', model, response.status, await response.text());
     }
     // It can be busy for a moment.
-    if (index < MODELS.length - 1) await new Promise((done) => setTimeout(done, 1500));
+    if (index < models.length - 1) await new Promise((done) => setTimeout(done, 1500));
   }
   throw new HttpError(502, 'The AI is not available right now');
-}
-
-function journalPrompt(summaries) {
-  return `Generate a well-structured journal entry summarizing the following events for the day. Use rich text formatting (e.g., bold, italic, underline, strikethrough, headings, colors, lists, links) and organize the content into paragraphs. Include details about the events, emotions, and locations. Make it engaging and reflective.
-
-**IMPORTANT: Use actual Unicode emoji characters only.** Examples: 😊 🌳 🍕 🇫🇷 ❤️
-Do NOT use any emoji-like sequences that look like "ð«ð·" or other encoded/escaped forms. When including flag emojis like the French flag, write the actual character 🇫🇷 not a code.
-
-**Events:**
-${summaries}
-
-**Output Format:**
-Return the journal content as a JSON array compatible with Flutter Quill's Delta format. Example:
-[
-  {"insert": "Journal Title\\n", "attributes": {"header": 1, "color": "#007bff"}},
-  {"insert": "Today was a great day! 😊\\n"},
-  {"insert": "I visited ", "attributes": {"bold": true}},
-  {"insert": "Central Park 🌳", "attributes": {"italic": true, "color": "#28a745"}},
-  {"insert": " and had a wonderful time.\\n"},
-  {"insert": "Here are some highlights:\\n"},
-  {"insert": "• Ate delicious food 🍕 \\n", "attributes": {"list": "bullet"}},
-  {"insert": "• Took a long walk 🚶‍♂️ \\n", "attributes": {"list": "bullet"}},
-  {"insert": "• Met an old friend 👋 \\n", "attributes": {"list": "bullet"}},
-  {"insert": "\\n"},
-  {"insert": "Check out more about Central Park ", "attributes": {"italic": true}},
-  {"insert": "here", "attributes": {"link": "https://en.wikipedia.org/wiki/Central_Park"}},
-  {"insert": ".\\n"}
-]
-
-**Important Rules that you must STRICTLY obey:**
-- ABSOLUTELY NO MARKDOWN. Do NOT put asterisks (*), hashtags (#), or any styling symbols inside the "insert" text string.
-- You must use ONLY the "attributes" JSON object to apply bold, italic, or headings. 
-- Use ONLY actual Unicode emoji characters, not emoji codes or representations.
-- Use proper spacing and punctuation without raw markdown symbols.
-- Don't use random dates or locations.
-- If the placename or address mentioned as "No PlaceName" or "No Address" then don't add it in the journal.
-- Provide Reflections and Emotions about the events.
-- Ensure the journal is well-structured and easy to read.
-- Ensure at the end of the journal put a one line reflection about the day.
-- Return ONLY the raw JSON array. Do not include conversational text.
-- Ensure the last line ends with a newline character (\\n).`;
 }

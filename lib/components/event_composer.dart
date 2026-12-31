@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:pulsepages/components/comic_button.dart';
 import 'package:pulsepages/components/pick_photo.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/services/place_service.dart';
 import 'package:pulsepages/theme.dart';
 
@@ -19,8 +21,8 @@ class EventComposer extends StatefulWidget {
   /// Saves the event. Returns false if it failed, to keep what was typed.
   final Future<bool> Function(NewEvent event) onAdd;
 
-  /// Draws a border around the line, to point it out on an empty day.
-  final bool isHighlighted;
+  /// Nothing has been saved today yet.
+  final bool isFirst;
 
   /// Replaced in tests.
   final Future<Place> Function() onFindPlace;
@@ -28,7 +30,7 @@ class EventComposer extends StatefulWidget {
   const EventComposer({
     super.key,
     required this.onAdd,
-    this.isHighlighted = false,
+    this.isFirst = false,
     this.onFindPlace = findPlace,
   });
 
@@ -79,14 +81,11 @@ class _EventComposerState extends State<EventComposer> {
     } catch (e) {
       debugPrint('Finding the place failed: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e is PlaceException
-                  ? e.message
-                  : "Couldn't find your place. Try again.",
-            ),
-          ),
+        showMessage(
+          context,
+          e is PlaceException
+              ? e.message
+              : "Couldn't find your place. Try again.",
         );
       }
     } finally {
@@ -115,7 +114,7 @@ class _EventComposerState extends State<EventComposer> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -127,12 +126,15 @@ class _EventComposerState extends State<EventComposer> {
   Widget _buildAttachments() {
     final photo = _photo;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
           if (photo != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+            DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: const BoxDecoration(
+                border: Border.fromBorderSide(inkSide),
+              ),
               child: Image.file(
                 photo,
                 width: 48,
@@ -140,11 +142,7 @@ class _EventComposerState extends State<EventComposer> {
                 fit: BoxFit.cover,
               ),
             ),
-            IconButton(
-              tooltip: 'Remove photo',
-              onPressed: _isSaving ? null : () => setState(() => _photo = null),
-              icon: const Icon(Icons.close, size: 20),
-            ),
+            _buildRemove('Remove photo', () => setState(() => _photo = null)),
           ],
           Flexible(child: _buildPlace()),
         ],
@@ -152,103 +150,142 @@ class _EventComposerState extends State<EventComposer> {
     );
   }
 
+  Widget _buildRemove(String label, VoidCallback onRemove) => IconButton(
+    tooltip: label,
+    onPressed: _isSaving ? null : onRemove,
+    color: Colors.white,
+    icon: const Icon(Icons.close, size: 22),
+  );
+
   Widget _buildPlace() {
     final place = _place;
     if (place == null) {
-      return TextButton.icon(
+      return ComicButton(
+        _isFindingPlace ? 'Looking…' : 'Add place',
         onPressed: _isFindingPlace || _isSaving ? null : _addPlace,
-        style: TextButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          disabledForegroundColor: AppColors.muted,
-        ),
         icon: const Icon(Icons.place_outlined, size: 20),
-        label: Text(_isFindingPlace ? 'Finding your place…' : 'Add place'),
       );
     }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(width: 8),
-        const Icon(Icons.place, size: 20, color: AppColors.cream),
-        const SizedBox(width: 8),
         Flexible(
           child: Text(
             place.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14, color: AppColors.softCream),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
           ),
         ),
-        IconButton(
-          tooltip: 'Remove place',
-          onPressed: _isSaving ? null : () => setState(() => _place = null),
-          icon: const Icon(Icons.close, size: 20),
-        ),
+        _buildRemove('Remove place', () => setState(() => _place = null)),
       ],
     );
   }
 
   Widget _buildLine() {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.only(left: 20, right: 4),
-      decoration: BoxDecoration(
-        color: AppColors.field,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        border:
-            widget.isHighlighted
-                ? Border.all(color: AppColors.cream, width: 2)
-                : null,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _text,
-              focusNode: _focus,
-              enabled: !_isSaving,
-              minLines: 1,
-              maxLines: 4,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _submit(),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-                color: AppColors.cream,
-              ),
-              decoration: const InputDecoration(
-                hintText: 'What just happened?',
-                hintStyle: TextStyle(color: AppColors.softCream),
-                border: InputBorder.none,
+    return CustomPaint(
+      painter: const _BubblePainter(),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 54),
+        margin: const EdgeInsets.only(top: _BubblePainter.tail),
+        padding: const EdgeInsets.only(left: 20, right: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _text,
+                focusNode: _focus,
+                enabled: !_isSaving,
+                minLines: 1,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _submit(),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+                decoration: InputDecoration(
+                  hintText:
+                      widget.isFirst ? 'What happened?' : 'What happened next?',
+                  hintStyle: const TextStyle(color: AppColors.muted),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                ),
               ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Add a photo',
-            onPressed: _isSaving ? null : _addPhoto,
-            icon: const Icon(Icons.photo_camera_outlined),
-          ),
-          if (_isSaving)
-            const SizedBox(
-              width: 48,
-              height: 48,
-              child: Padding(
-                padding: EdgeInsets.all(13),
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-            )
-          else if (_hasText)
-            IconButton.filled(
-              tooltip: 'Add event',
-              onPressed: _isFindingPlace ? null : _submit,
-              icon: const Icon(Icons.arrow_upward),
+            IconButton(
+              tooltip: 'Add a photo',
+              onPressed: _isSaving ? null : _addPhoto,
+              icon: const Icon(Icons.photo_camera_outlined),
             ),
-        ],
+            if (_isSaving)
+              const SizedBox.square(
+                dimension: 48,
+                child: Padding(
+                  padding: EdgeInsets.all(13),
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+              )
+            else if (_hasText)
+              IconButton.filled(
+                tooltip: 'Add event',
+                onPressed: _isFindingPlace ? null : _submit,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.red,
+                  side: inkSide,
+                ),
+                icon: const Icon(Icons.arrow_upward),
+              ),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// A speech bubble that points up, to the day.
+class _BubblePainter extends CustomPainter {
+  static const tail = 14.0;
+
+  const _BubblePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const radius = Radius.circular(26);
+    final Size(:width, :height) = size;
+    final path =
+        Path()
+          ..moveTo(52, tail)
+          ..lineTo(width - 26, tail)
+          ..arcToPoint(Offset(width, tail + 26), radius: radius)
+          ..lineTo(width, height - 26)
+          ..arcToPoint(Offset(width - 26, height), radius: radius)
+          ..lineTo(26, height)
+          ..arcToPoint(Offset(0, height - 26), radius: radius)
+          ..lineTo(0, tail + 26)
+          ..arcToPoint(const Offset(26, tail), radius: radius)
+          ..lineTo(32, tail)
+          ..lineTo(22, 1)
+          ..close();
+    canvas
+      ..drawPath(path, Paint()..color = AppColors.paper)
+      ..drawPath(
+        path,
+        Paint()
+          ..color = AppColors.ink
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 3,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_BubblePainter oldDelegate) => false;
 }

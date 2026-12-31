@@ -1,5 +1,9 @@
 import 'package:flutter_quill/flutter_quill.dart' as quill;
+import 'dart:convert';
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pulsepages/theme.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
 
 void main() {
@@ -32,6 +36,73 @@ void main() {
         );
       }
     });
+  });
+
+  test('leaves out the colors the AI picks', () {
+    final delta = parseJournalDelta(
+      r'[{"insert": "Title\n", "attributes": {"header": 1, "color": "#000000"}},'
+      r'{"insert": "Text\n", "attributes": {"background": "#ffffff"}}]',
+    );
+    expect(delta, [
+      {
+        'insert': 'Title\n',
+        'attributes': {'header': 1},
+      },
+      {'insert': 'Text\n'},
+    ]);
+  });
+
+  test('makes the colors of older journals readable', () {
+    Object? colorOf(String color) {
+      final [op] = readableOnPaper([
+        {
+          'insert': 'Text',
+          'attributes': {'bold': true, 'color': color, 'background': '#ffffff'},
+        },
+      ]);
+      expect(op['attributes']['bold'], isTrue);
+      expect(op['attributes'], isNot(contains('background')));
+      return op['attributes']['color'];
+    }
+
+    double contrast(Object? color) {
+      final rgb = int.parse('$color'.substring(1), radix: 16);
+      final text = Color(0xFF000000 | rgb).computeLuminance();
+      return (AppColors.paper.computeLuminance() + 0.05) / (text + 0.05);
+    }
+
+    for (final color in ['#007bff', '#28a745', '#FFFFEB3B']) {
+      expect(contrast(colorOf(color)), greaterThanOrEqualTo(4.4));
+    }
+    expect(colorOf('#880000'), '#880000');
+    expect(colorOf('#000000'), isNull);
+    expect(colorOf('black'), isNull);
+    expect(
+      readableOnPaper([
+        {'insert': 'Text\n'},
+      ]),
+      [
+        {'insert': 'Text\n'},
+      ],
+    );
+  });
+
+  test('removes the second bullet in lists', () {
+    const json =
+        r'[{"insert": "• Ate crab\n", "attributes": {"list": "bullet"}}]';
+    for (final delta in [
+      parseJournalDelta(json),
+      readableOnPaper(jsonDecode(json)),
+    ]) {
+      expect(delta.single['insert'], 'Ate crab\n');
+    }
+  });
+
+  test('lists the last twelve months', () {
+    final months = lastTwelveMonths(DateTime(2026, 2, 28));
+    expect(months, hasLength(12));
+    expect(months.first, DateTime(2026, 2));
+    expect(months.last, DateTime(2025, 3));
   });
 
   group('dateForMonth', () {

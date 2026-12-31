@@ -1,20 +1,17 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:intl/intl.dart';
-import 'dart:convert';
-import 'package:flutter_quill/flutter_quill.dart' as quill;
-import 'package:photo_view/photo_view.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:shimmer/shimmer.dart';
-import 'package:pulsepages/components/calendar_bar.dart';
-import 'package:pulsepages/components/confirm_delete.dart';
-import 'package:pulsepages/services/backend_service.dart';
+import 'package:flutter/material.dart';
+import 'package:pulsepages/components/confirm.dart';
+import 'package:pulsepages/components/show_message.dart';
+import 'package:pulsepages/models/day_event.dart';
+import 'package:pulsepages/screens/edit_journal_page.dart';
+import 'package:pulsepages/screens/journal_view.dart';
+import 'package:pulsepages/services/day_store.dart';
+import 'package:pulsepages/services/journal_writer.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
-import 'edit_journal_page.dart';
 
+/// Loads and saves the journals. JournalView shows them.
 class JournalPage extends StatefulWidget {
   /// Writes today's journal right away, unless there already is one.
   final bool writeToday;
@@ -22,558 +19,139 @@ class JournalPage extends StatefulWidget {
   const JournalPage({super.key, this.writeToday = false});
 
   @override
-  // ignore: library_private_types_in_public_api
-  _JournalPageState createState() => _JournalPageState();
+  State<JournalPage> createState() => _JournalPageState();
 }
 
 class _JournalPageState extends State<JournalPage> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  DateTime _selectedDate = DateTime.now();
-  // The month picked in the menu, or null to show the days up to today.
-  DateTime? _calendarMonth;
-  bool _isLoading = false;
-  bool _isRegenerating = false;
-  String? _generatedJournalJson;
-  late quill.QuillController _quillController;
-  List<String> _imageUrls = [];
+  late DateTime _day;
+
+  /// The month picked in the menu, or null to show the days up to today.
+  DateTime? _month;
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _journal;
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _events;
 
   @override
   void initState() {
     super.initState();
-    _quillController = quill.QuillController.basic();
-    _openToday();
+    _showDay(DateTime.now());
+    if (widget.writeToday) _write();
   }
 
-  Future<void> _openToday() async {
-    final today = _selectedDate;
-    final writeToday = widget.writeToday;
-    final isMissing = await _fetchJournalForSelectedDate();
-    if (writeToday && isMissing && mounted && _selectedDate == today) {
-      await _generateJournal();
-    }
+  void _showDay(DateTime day) {
+    _day = day;
+    _journal = DayStore.journal(day).snapshots();
+    _events = DayStore.events(day).orderBy('timestamp').snapshots();
   }
 
-  /// Returns true only if it's certain that the day has no journal.
-  Future<bool> _fetchJournalForSelectedDate() async {
-    var isMissing = false;
-    setState(() {
-      _isLoading = true;
-      _generatedJournalJson = null;
-      _quillController = quill.QuillController.basic();
-      _imageUrls = [];
-    });
+  Future<void> _write({bool replace = false}) async {
+    final problem = await JournalWriter.write(_day, replace: replace);
+    if (problem != null && mounted) showMessage(context, problem);
+  }
 
-    final userId = _auth.currentUser?.uid;
-    final selectedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
+  Future<void> _writeAgain() async {
+    final isSure = await confirm(
+      context,
+      title: 'Write it again?',
+      message: 'This replaces the journal and your changes.',
+      action: 'Write again',
+    );
+    if (isSure && mounted) await _write(replace: true);
+  }
+
+  Future<void> _delete() async {
+    final journal = DayStore.journal(_day);
+    if (!await confirmDelete(context, 'Delete this journal?')) return;
 
     try {
-      // Fetch journal for the selected date
-      final journalSnapshot =
-          await _firestore
-              .collection('journals')
-              .doc(userId)
-              .collection(selectedDate)
-              .doc('journal')
-              .get();
-
-      isMissing = !journalSnapshot.exists;
-      if (journalSnapshot.exists) {
-        final journalData = journalSnapshot.data() as Map<String, dynamic>;
-        setState(() {
-          _generatedJournalJson = journalData['content'];
-          final decodedJson = jsonDecode(_generatedJournalJson!);
-          _quillController = quill.QuillController(
-            document: quill.Document.fromJson(decodedJson),
-            selection: TextSelection.collapsed(offset: 0),
-            readOnly: true,
-          );
-        });
-      }
-
-      // Fetch images for the selected date
-      final eventsSnapshot =
-          await _firestore
-              .collection('events')
-              .doc(userId)
-              .collection(selectedDate)
-              .get();
-
-      final imageUrls =
-          eventsSnapshot.docs
-              .where((doc) => doc['imageUrl'] != null)
-              .map((doc) => doc['imageUrl'] as String)
-              .toList();
-
-      setState(() {
-        _imageUrls = imageUrls;
-      });
+      await journal.delete();
+      if (mounted) showMessage(context, 'Journal deleted');
     } catch (e) {
+      debugPrint('Deleting the journal failed: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error fetching journal or images')),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        showMessage(context, "Couldn't delete. Try again.");
       }
     }
-    return isMissing;
+  }
+
+  void _edit(String content) {
+    final journal = DayStore.journal(_day);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (context) => EditJournalPage(
+              contentJson: content,
+              onSave: (newContent) async {
+                try {
+                  await journal
+                      .update({
+                        'content': newContent,
+                        'updatedAt': Timestamp.now(),
+                      })
+                      .timeout(const Duration(seconds: 10));
+                  return true;
+                } on TimeoutException {
+                  // Firestore keeps the change and syncs it later.
+                  return false;
+                }
+              },
+            ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final userId = _auth.currentUser?.uid;
-    final selectedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          "Daily Journal",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
-        ),
-        centerTitle: true,
-        backgroundColor: Theme.of(context).primaryColor,
-        elevation: 0,
-        iconTheme: IconThemeData(color: Colors.white),
-        leading: _buildMonthDropdown(),
-        leadingWidth: 100,
-        actions: [
-          if (_generatedJournalJson != null)
-            IconButton(
-              icon: Icon(Icons.edit, color: Colors.white),
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder:
-                        (context) => EditJournalPage(
-                          title: "Edit Journal",
-                          contentJson: _generatedJournalJson!,
-                          onSave: (updatedContentJson) async {
-                            // Save the updated content to Firestore
-                            var synced = true;
-                            try {
-                              await _firestore
-                                  .collection('journals')
-                                  .doc(userId)
-                                  .collection(selectedDate)
-                                  .doc('journal')
-                                  .update({
-                                    'content': updatedContentJson,
-                                    'updatedAt': Timestamp.now(),
-                                  })
-                                  .timeout(const Duration(seconds: 10));
-                            } on TimeoutException {
-                              // Firestore keeps the write and syncs it later.
-                              synced = false;
-                            }
+    return StreamBuilder(
+      stream: _journal,
+      builder:
+          (context, journal) => StreamBuilder(
+            stream: _events,
+            builder: (context, events) {
+              final isLoading =
+                  journal.connectionState == ConnectionState.waiting ||
+                  events.connectionState == ConnectionState.waiting;
+              final hasError = journal.hasError || events.hasError;
+              final content = journal.data?.data()?['content'] as String?;
 
-                            if (mounted) {
-                              setState(() {
-                                _generatedJournalJson = updatedContentJson;
-                                _quillController = quill.QuillController(
-                                  document: quill.Document.fromJson(
-                                    jsonDecode(updatedContentJson),
-                                  ),
-                                  selection: TextSelection.collapsed(offset: 0),
-                                  readOnly: true,
-                                );
-                              });
-                            }
-                            return synced;
-                          },
-                        ),
-                  ),
-                );
-              },
-            ),
-        ],
-      ),
-      body: Column(
-        children: [
-          SizedBox(height: 20),
-          // Calendar Bar
-          CalendarBar(
-            selectedDate: _selectedDate,
-            lastDay: lastCalendarDay(_calendarMonth ?? now, now),
-            onSelected: (date) {
-              setState(() {
-                _selectedDate = date;
-              });
-              _fetchJournalForSelectedDate();
-            },
-          ),
-          SizedBox(height: 20),
-          // Journal Content or Generate Button
-          Expanded(
-            child:
-                _isRegenerating
-                    ? _buildLoadingState()
-                    : _isLoading
-                    ? Center(child: CircularProgressIndicator())
-                    : _generatedJournalJson == null
-                    ? _buildGenerateJournalButton()
-                    : SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          // Journal Content
-                          Padding(
-                            padding: EdgeInsets.all(16),
-                            child: quill.QuillEditor.basic(
-                              controller: _quillController,
-                            ),
-                          ),
-                          // Image Gallery (if images exist)
-                          if (_imageUrls.isNotEmpty) _buildImageGallery(),
-                          // Delete and Regenerate Buttons
-                          Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: ElevatedButton(
-                                    onPressed: _deleteJournal,
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.red,
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      "Delete Journal",
-                                      style: TextStyle(color: Colors.white),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(width: 16),
-                                Expanded(
-                                  child: ElevatedButton(
-                                    onPressed: _regenerateJournal,
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor:
-                                          Theme.of(context).primaryColor,
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      "Regenerate Journal",
-                                      style: TextStyle(color: Colors.white),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMonthDropdown() {
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-
-    return Padding(
-      padding: EdgeInsets.only(left: 20),
-      child: DropdownButton<String>(
-        value: DateFormat('MMM').format(_selectedDate),
-        onChanged: (String? newValue) {
-          if (newValue != null) {
-            final monthIndex = months.indexOf(newValue) + 1;
-            final newDate = dateForMonth(
-              _selectedDate,
-              monthIndex,
-              DateTime.now(),
-            );
-            setState(() {
-              _selectedDate = newDate;
-              _calendarMonth = newDate;
-            });
-            _fetchJournalForSelectedDate();
-          }
-        },
-        items:
-            months.map<DropdownMenuItem<String>>((String value) {
-              return DropdownMenuItem<String>(
-                value: value,
-                child: Text(value, style: TextStyle(color: Colors.white)),
-              );
-            }).toList(),
-        dropdownColor: Theme.of(context).primaryColor,
-        icon: Icon(Icons.arrow_drop_down, color: Colors.white),
-        underline: SizedBox(),
-      ),
-    );
-  }
-
-  Widget _buildGenerateJournalButton() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (!_isLoading && !_isRegenerating)
-            Text(
-              "No journal found for this day.",
-              style: TextStyle(fontSize: 18, color: Colors.grey[700]),
-            ),
-          SizedBox(height: 20),
-          _isLoading || _isRegenerating
-              ? _buildLoadingState()
-              : ElevatedButton(
-                onPressed: _generateJournal,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).primaryColor,
-                  padding: EdgeInsets.symmetric(horizontal: 40, vertical: 12),
-                ),
-                child: Text(
-                  "Generate Today's Journal",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLoadingState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CircularProgressIndicator(),
-          SizedBox(height: 16),
-          Text(
-            "Generating your journal...",
-            style: TextStyle(fontSize: 16, color: Colors.grey[700]),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildImageGallery() {
-    return SizedBox(
-      height: 200,
-      child: PageView.builder(
-        itemCount: _imageUrls.length,
-        itemBuilder: (context, index) {
-          return GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder:
-                      (context) => Scaffold(
-                        appBar: AppBar(
-                          title: Text(
-                            DateFormat('MMMM d, yyyy').format(_selectedDate),
-                          ),
-                        ),
-                        body: PageView.builder(
-                          itemCount: _imageUrls.length,
-                          controller: PageController(initialPage: index),
-                          itemBuilder: (context, fullscreenIndex) {
-                            return PhotoView(
-                              imageProvider: NetworkImage(
-                                _imageUrls[fullscreenIndex],
+              return ValueListenableBuilder(
+                valueListenable: JournalWriter.writing,
+                builder:
+                    (context, writing, _) => JournalView(
+                      today: now,
+                      day: _day,
+                      lastDay: lastCalendarDay(_month ?? now, now),
+                      journal:
+                          isLoading || hasError
+                              ? null
+                              : JournalDay(
+                                content: content,
+                                events: [
+                                  for (final event in events.data!.docs)
+                                    DayEvent.fromMap(event.id, event.data()),
+                                ],
                               ),
-                            );
-                          },
-                        ),
-                      ),
-                ),
+                      hasError: hasError && !isLoading,
+                      isWriting: writing.contains(DayStore.keyOf(_day)),
+                      onSelectDay: (day) => setState(() => _showDay(day)),
+                      onSelectMonth: (month) {
+                        final day = dateForMonth(_day, month, now);
+                        setState(() {
+                          _month = day;
+                          _showDay(day);
+                        });
+                      },
+                      onReload: () => setState(() => _showDay(_day)),
+                      onWrite: _write,
+                      onWriteAgain: _writeAgain,
+                      onEdit: () => _edit(content!),
+                      onDelete: _delete,
+                    ),
               );
             },
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: CachedNetworkImage(
-                  imageUrl: _imageUrls[index],
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => _buildImageSkeleton(),
-                  errorWidget: (context, url, error) => Icon(Icons.error),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+          ),
     );
-  }
-
-  Widget _buildImageSkeleton() {
-    return Shimmer.fromColors(
-      baseColor: Colors.grey[300]!,
-      highlightColor: Colors.grey[100]!,
-      child: Container(color: Colors.white),
-    );
-  }
-
-  Future<void> _deleteJournal() async {
-    if (!await confirmDelete(context, 'Delete this journal?') || !mounted) {
-      return;
-    }
-
-    final userId = _auth.currentUser?.uid;
-    final selectedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
-
-    try {
-      await _firestore
-          .collection('journals')
-          .doc(userId)
-          .collection(selectedDate)
-          .doc('journal')
-          .delete();
-
-      if (mounted) {
-        setState(() {
-          _quillController = quill.QuillController.basic();
-          _generatedJournalJson = null;
-          _imageUrls.clear();
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Journal deleted successfully!')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error deleting journal')));
-      }
-    }
-  }
-
-  Future<void> _regenerateJournal() async {
-    setState(() {
-      _isRegenerating = true;
-    });
-    await _generateJournal();
-    if (mounted) {
-      setState(() {
-        _isRegenerating = false;
-      });
-    }
-  }
-
-  Future<void> _generateJournal() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      final userId = _auth.currentUser?.uid;
-      final selectedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
-
-      final eventsSnapshot =
-          await _firestore
-              .collection('events')
-              .doc(userId)
-              .collection(selectedDate)
-              .get();
-
-      final events = eventsSnapshot.docs.map((doc) => doc.data()).toList();
-      _imageUrls =
-          events
-              .where((event) => event['imageUrl'] != null)
-              .map((event) => event['imageUrl'] as String)
-              .toList();
-
-      if (events.isEmpty) {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No events found to generate a journal.')),
-          );
-        }
-        return;
-      }
-
-      final reply = await BackendService.generateJournal(events);
-      final String generatedJournalJson;
-      final quill.Document quillDocument;
-
-      try {
-        final delta = parseJournalDelta(reply);
-        quillDocument = quill.Document.fromJson(delta);
-        generatedJournalJson = jsonEncode(delta);
-      } catch (e) {
-        // Don't save anything, so an existing journal is kept.
-        debugPrint('Could not read the generated journal: $e');
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                "Couldn't generate the journal. Nothing was changed, please try again.",
-              ),
-            ),
-          );
-        }
-        return;
-      }
-
-      if (mounted) {
-        await _firestore
-            .collection('journals')
-            .doc(userId)
-            .collection(selectedDate)
-            .doc('journal')
-            .set({
-              'content': generatedJournalJson,
-              'createdAt': Timestamp.now(),
-              'events': events.map((event) => event['entryId']).toList(),
-            });
-      }
-
-      if (mounted) {
-        setState(() {
-          _quillController = quill.QuillController(
-            document: quillDocument,
-            selection: TextSelection.collapsed(offset: 0),
-            readOnly: true,
-          );
-          _generatedJournalJson = generatedJournalJson;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error generating journal: $e')));
-      }
-    }
   }
 }

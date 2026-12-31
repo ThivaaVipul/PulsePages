@@ -1,11 +1,13 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:pulsepages/components/day_trail.dart';
+import 'package:pulsepages/components/comic_button.dart';
+import 'package:pulsepages/components/desk_note.dart';
 import 'package:pulsepages/components/event_composer.dart';
-import 'package:pulsepages/components/trail_event.dart';
+import 'package:pulsepages/components/event_print.dart';
+import 'package:pulsepages/components/screen_header.dart';
 import 'package:pulsepages/models/day_event.dart';
-import 'package:pulsepages/theme.dart';
 
 /// How the Today screen looks. TodayPage loads and saves the events.
 class TodayView extends StatelessWidget {
@@ -38,153 +40,131 @@ class TodayView extends StatelessWidget {
   Widget build(BuildContext context) {
     final events = this.events;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Theme(
-        data: nightTheme,
-        child: Material(
-          color: AppColors.charcoal,
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                _buildHeader(events != null && events.isNotEmpty),
-                Expanded(child: _buildDay(events)),
-                EventComposer(
-                  onAdd: onAdd,
-                  isHighlighted: events != null && events.isEmpty,
-                ),
-              ],
-            ),
-          ),
+    return Column(
+      children: [
+        ScreenHeader(
+          title: DateFormat('EEEE').format(day),
+          subtitle: DateFormat('d MMMM').format(day),
+          // There's nothing to write about on an empty day.
+          action:
+              events != null && events.isNotEmpty
+                  ? ComicButton.main('Write journal', onPressed: onWriteJournal)
+                  : null,
         ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(bool canWriteJournal) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 20, 12),
-      child: SizedBox(
-        width: double.infinity,
-        // With large text, the button goes below the date.
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 12,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  DateFormat('EEEE').format(day),
-                  style: const TextStyle(
-                    fontSize: 30,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                Text(
-                  DateFormat('d MMMM').format(day),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    height: 22 / 15,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ],
-            ),
-            // There's nothing to write about on an empty day.
-            if (canWriteJournal)
-              FilledButton(
-                onPressed: onWriteJournal,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  textStyle: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: const Text('Write my journal'),
-              ),
-          ],
-        ),
-      ),
+        Expanded(child: _buildDay(events)),
+        EventComposer(onAdd: onAdd, isFirst: events != null && events.isEmpty),
+      ],
     );
   }
 
   Widget _buildDay(List<DayEvent>? events) {
     if (hasError) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            "Couldn't load your day. Check your connection and open the app again.",
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, color: AppColors.softCream),
-          ),
-        ),
+      return const DeskNote(
+        picture: 'sad',
+        background: 2,
+        sound: 'Oops!',
+        title: "Couldn't load your day",
+        text: 'Open the app again.',
       );
     }
     if (events == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
     }
+    if (events.isEmpty) {
+      return const DeskNote(
+        picture: 'stars',
+        sound: 'Psst!',
+        title: 'Nothing here yet',
+        text: 'Add one thing that happened.',
+      );
+    }
+    return _DayPile(
+      children: [
+        for (final (index, event) in events.indexed)
+          EventPrint(
+            key: ValueKey(event.id),
+            event: event,
+            index: index,
+            isLarge: index == events.length - 1,
+            isWriting: writingCaptions.contains(event.id),
+            onOpen: () => onOpen(event),
+            onRetry: () => onRetryCaption(event),
+          ),
+      ],
+    );
+  }
+}
+
+/// The prints of the day in two columns, with the newest one below them.
+class _DayPile extends StatelessWidget {
+  final List<Widget> children;
+
+  const _DayPile({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final earlier = children.sublist(0, children.length - 1);
+    // Two columns are too narrow for very large text.
+    final isNarrow = MediaQuery.textScalerOf(context).scale(16) > 24;
 
     return LayoutBuilder(
       builder:
           (context, constraints) => SingleChildScrollView(
             // Opens at the newest event, at the bottom.
             reverse: true,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: DayTrail(
-                isEmpty: events.isEmpty,
+              constraints: BoxConstraints(
+                minHeight: max(0, constraints.maxHeight - 36),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (events.isEmpty) const _EmptyDay(),
-                  for (final event in events)
-                    TrailEvent(
-                      key: ValueKey(event.id),
-                      event: event,
-                      isNewest: event == events.last,
-                      isWritingCaption: writingCaptions.contains(event.id),
-                      onOpen: () => onOpen(event),
-                      onRetryCaption: () => onRetryCaption(event),
+                  if (isNarrow)
+                    for (final print in earlier) _spaced(print)
+                  else if (earlier.isNotEmpty)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final first in [0, 1])
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                left: first * 8,
+                                right: (1 - first) * 8,
+                                // Not in straight rows, like on a real table.
+                                top: first * 44,
+                              ),
+                              child: Column(
+                                children: [
+                                  for (
+                                    var i = first;
+                                    i < earlier.length;
+                                    i += 2
+                                  )
+                                    _spaced(earlier[i]),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 340),
+                      child: children.last,
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
     );
   }
-}
 
-class _EmptyDay extends StatelessWidget {
-  const _EmptyDay();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Nothing saved yet today',
-          style: TextStyle(
-            fontSize: 22,
-            height: 30 / 22,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        SizedBox(height: 6),
-        Text(
-          "Type one thing that happened. It becomes the first star on today's trail.",
-          style: TextStyle(
-            fontSize: 16,
-            height: 1.5,
-            color: AppColors.softCream,
-          ),
-        ),
-      ],
-    );
-  }
+  static Widget _spaced(Widget child) =>
+      Padding(padding: const EdgeInsets.only(bottom: 22), child: child);
 }
