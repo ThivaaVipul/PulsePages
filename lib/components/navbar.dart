@@ -30,32 +30,46 @@ class Navbar extends StatelessWidget {
                 child: Semantics(
                   selected: index == currentIndex,
                   button: true,
-                  child: CustomPaint(
-                    painter: _TabPainter(
-                      index == currentIndex ? AppColors.paper : color,
-                    ),
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(
-                        onTap: () => onTap(index),
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(12),
-                        ),
-                        child: Padding(
-                          // The open one is taller.
-                          padding: EdgeInsets.only(
-                            top: index == currentIndex ? 20 : 14,
-                            bottom: 14 + below,
-                          ),
-                          child: Text(
-                            label,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
+                  // The open tab rises and turns white.
+                  child: TweenAnimationBuilder(
+                    tween: Tween(end: index == currentIndex ? 1.0 : 0.0),
+                    duration:
+                        MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    builder:
+                        (context, open, label) => Padding(
+                          // The bar keeps its height while they move.
+                          padding: EdgeInsets.only(top: 6 * (1 - open)),
+                          child: CustomPaint(
+                            painter: _TabPainter(
+                              Color.lerp(color, AppColors.paper, open)!,
+                            ),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                onTap: () => onTap(index),
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(12),
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                    top: 14 + 6 * open,
+                                    bottom: 14 + below,
+                                  ),
+                                  child: label,
+                                ),
+                              ),
                             ),
                           ),
                         ),
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),

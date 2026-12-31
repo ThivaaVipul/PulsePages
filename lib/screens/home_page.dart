@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pulsepages/components/navbar.dart';
 import 'package:pulsepages/components/desk.dart';
+import 'package:pulsepages/components/tab_switcher.dart';
 import 'package:pulsepages/screens/journal_page.dart';
 import 'package:pulsepages/screens/profile_page.dart';
 import 'package:pulsepages/screens/today_page.dart';
@@ -30,11 +31,16 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           bottom: false,
-          child: switch (_selectedIndex) {
-            0 => TodayPage(onWriteJournal: () => _open(1, writeJournal: true)),
-            1 => JournalPage(writeToday: _writeJournal),
-            _ => const ProfilePage(),
-          },
+          child: TabSwitcher(
+            index: _selectedIndex,
+            child: switch (_selectedIndex) {
+              0 => TodayPage(
+                onWriteJournal: () => _open(1, writeJournal: true),
+              ),
+              1 => JournalPage(writeToday: _writeJournal),
+              _ => const ProfilePage(),
+            },
+          ),
         ),
         bottomNavigationBar: Navbar(currentIndex: _selectedIndex, onTap: _open),
       ),

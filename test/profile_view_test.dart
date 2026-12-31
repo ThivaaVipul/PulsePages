@@ -24,6 +24,7 @@ void main() {
   testWidgets('shows who is logged in and logs out', (tester) async {
     var isLoggedOut = false;
     await show(tester, onLogOut: () => isLoggedOut = true);
+    await tester.pumpAndSettle();
     expect(find.text('Nila'), findsOneWidget);
     expect(find.text('nila@example.com'), findsOneWidget);
     await tester.tap(find.text('Log out'));

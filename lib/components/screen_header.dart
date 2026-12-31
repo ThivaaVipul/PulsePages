@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pulsepages/components/landing.dart';
 import 'package:pulsepages/components/sticker_text.dart';
 
 /// The title at the top of each tab, with an optional button.
@@ -30,7 +31,15 @@ class ScreenHeader extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Semantics(header: true, child: StickerText(title, size: 42)),
+                Semantics(
+                  header: true,
+                  child: Landing(
+                    lift: 0.25,
+                    // The old page has to leave first.
+                    delay: const Duration(milliseconds: 120),
+                    child: StickerText(title, size: 42),
+                  ),
+                ),
                 if (subtitle != null)
                   Padding(
                     padding: const EdgeInsets.only(left: 10),

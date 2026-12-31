@@ -66,6 +66,7 @@ void main() {
 
     for (var count = 1; count <= busyDay.length; count++) {
       await show(tester, busyDay.take(count).toList());
+      await tester.pumpAndSettle();
       final prints = [
         for (final event in busyDay.take(count))
           tester.getRect(find.byKey(ValueKey(event.id))),
@@ -115,6 +116,28 @@ void main() {
     expect(find.textContaining("Couldn't load your day"), findsOneWidget);
   });
 
+  testWidgets('lands only a new event when the day is already there', (
+    tester,
+  ) async {
+    useScreen(tester, const Size(390, 2000));
+    Rect textOf(DayEvent event) => tester.getRect(find.text(event.description));
+
+    await show(tester, busyDay.take(3).toList());
+    await tester.pump();
+    final falling = textOf(busyDay.first);
+    await tester.pumpAndSettle();
+    expect(textOf(busyDay.first).height, lessThan(falling.height));
+
+    await show(tester, busyDay.take(4).toList());
+    await tester.pump();
+    final places = [for (final event in busyDay.take(4)) textOf(event)];
+    await tester.pumpAndSettle();
+    for (final (index, event) in busyDay.take(3).indexed) {
+      expect(textOf(event), places[index]);
+    }
+    expect(textOf(busyDay[3]), isNot(places[3]));
+  });
+
   testWidgets('offers to ask the AI again', (tester) async {
     DayEvent? opened;
     DayEvent? retried;
@@ -130,6 +153,7 @@ void main() {
       onOpen: (event) => opened = event,
       onRetryCaption: (event) => retried = event,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Try the AI again'));
     expect(retried, events.single);
     expect(opened, isNull);

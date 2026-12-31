@@ -46,6 +46,7 @@ void main() {
 
   testWidgets('shows the journal and what can be done with it', (tester) async {
     await show(tester, JournalDay(content: content, events: [event]));
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('It was good.', findRichText: true),
       findsOneWidget,
@@ -60,6 +61,7 @@ void main() {
 
   testWidgets('offers to write only when there are events', (tester) async {
     await show(tester, JournalDay(events: [event]));
+    await tester.pumpAndSettle();
     expect(find.text('1 event saved'), findsOneWidget);
     await tester.tap(find.text('Write journal'));
     expect(taps, ['write']);
@@ -80,6 +82,7 @@ void main() {
     expect(find.text('Write journal'), findsNothing);
 
     await show(tester, null, hasError: true);
+    await tester.pumpAndSettle();
     expect(find.text('Write journal'), findsNothing);
     await tester.tap(find.text('Try again'));
     expect(taps, ['reload']);
