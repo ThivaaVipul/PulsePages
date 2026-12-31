@@ -115,6 +115,7 @@ void main() {
     expect(event['placeName'], 'Beach Road, Galle');
     expect(event['sound'], 'Crunch');
     expect(event['picture'], 'seafood');
+    expect(event['photo'], 'a plate of crab');
     expect(find.text('Crunch!'), findsOneWidget);
     expect(event['location'], containsPair('latitude', 6.03));
     expect(event['imageUrl'], endsWith('/$folder/photo1.png'));
@@ -137,6 +138,8 @@ void main() {
     event = (await events.get()).docs.single;
     expect(event['imageUrl'], endsWith('/$folder/photo2.png'));
     expect(event['caption'], 'Fresh crab by the sea.');
+    // It was about the old photo.
+    expect(event['photo'], isNull);
     expect(services.imageLog, [
       'upload $folder/photo1',
       'upload $folder/photo2',
