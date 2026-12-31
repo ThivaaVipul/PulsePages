@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gal/gal.dart';
+import 'package:pulsepages/audio/sound_effect.dart';
+import 'package:pulsepages/audio/soundtrack.dart';
+import 'package:pulsepages/audio/tune.dart';
 import 'package:pulsepages/components/comic_button.dart';
 import 'package:pulsepages/components/comic_chip.dart';
 import 'package:pulsepages/components/comic_movie.dart';
@@ -15,9 +19,9 @@ import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/components/sticker_text.dart';
 import 'package:pulsepages/models/comic_moment.dart';
 import 'package:pulsepages/models/day_event.dart';
-import 'package:pulsepages/models/movie_sound.dart';
 import 'package:pulsepages/screens/edit_panel_page.dart';
 import 'package:pulsepages/services/share_service.dart';
+import 'package:pulsepages/services/sound_service.dart';
 import 'package:pulsepages/theme.dart';
 
 /// Shows a day as a comic or as a video. The user can change every panel, and
@@ -27,6 +31,7 @@ class SharePage extends StatefulWidget {
   final String? title;
   final List<DayEvent> events;
   final ShareService service;
+  final SoundService sounds;
 
   const SharePage({
     super.key,
@@ -34,6 +39,7 @@ class SharePage extends StatefulWidget {
     required this.title,
     required this.events,
     required this.service,
+    this.sounds = const SoundService(),
   });
 
   @override
@@ -53,15 +59,38 @@ class _SharePageState extends State<SharePage>
   int _layout = 0;
 
   bool _isVideo = false;
+  Tune? _tune = Tune.happy;
+
+  /// A song from the phone. It's played instead of [_tune].
+  SongFile? _songFile;
+  Song? _song;
+
+  /// Where the song starts, in seconds.
+  double _songStart = 0;
+  bool _isMuted = false;
+
   late ComicMovie _movie = _planMovie();
 
   /// Plays the video. It's also used to go through it for the file.
-  late final _player = AnimationController(vsync: this);
+  late final _player = AnimationController(vsync: this)
+    ..addStatusListener((status) {
+      // Again from the start, with the sound.
+      if (status.isCompleted && !_isBusy) _play();
+    });
+
+  late final _sounds = widget.sounds;
+
+  /// The sound of [_movie], once it was mixed.
+  Future<Int16List>? _soundtrack;
+
+  /// Counts what was played, because the sound can be ready too late.
+  int _plays = 0;
 
   /// The file of [_movie], once it was made.
   String? _videoPath;
 
   bool _isBusy = false;
+  bool _isPlaying = false;
 
   /// From 0 to 1 while a video is made.
   final _progress = ValueNotifier<double?>(null);
@@ -82,10 +111,13 @@ class _SharePageState extends State<SharePage>
     moments: _moments,
     showPlaces: _showPlaces,
     layout: _layout,
+    tempo: _songFile == null ? _tune?.tempo : null,
   );
 
   @override
   void dispose() {
+    _plays++;
+    unawaited(_quiet());
     _player.dispose();
     _progress.dispose();
     super.dispose();
@@ -96,22 +128,120 @@ class _SharePageState extends State<SharePage>
       change();
       _movie = _planMovie();
       _videoPath = null;
+      _soundtrack = null;
     });
     if (_isVideo) _play();
   }
 
   void _show({required bool isVideo}) {
     setState(() => _isVideo = isVideo);
-    isVideo ? _play() : _player.stop();
+    isVideo ? _play() : _stop();
   }
 
-  void _play({double from = 0}) {
-    if (_moments.isEmpty) return _player.stop();
+  /// Plays the video on the screen, from 0 to 1.
+  Future<void> _play({double from = 0}) async {
+    _player.stop();
+    if (_moments.isEmpty) return _stop();
+    unawaited(_quiet());
+    final play = ++_plays;
+    final movie = _movie;
     _player
-      ..duration = Duration(milliseconds: (_movie.duration * 1000).round())
-      ..value = from
-      ..repeat();
+      ..duration = Duration(milliseconds: (movie.duration * 1000).round())
+      ..value = from;
+    setState(() => _isPlaying = true);
+    if (!_isMuted) {
+      try {
+        final sound = await _mixSound();
+        if (play != _plays) return;
+        await _sounds.play(sound, start: from * movie.duration);
+        if (!mounted || !_isPlaying || _isMuted) unawaited(_quiet());
+      } catch (e) {
+        _soundtrack = null;
+        // The video can still be watched.
+        debugPrint('Playing the sound failed: $e');
+      }
+      // It was changed or stopped in the meantime.
+      if (play != _plays) return;
+    }
+    _player.forward();
   }
+
+  void _stop() {
+    _plays++;
+    _player.stop();
+    unawaited(_quiet());
+    if (_isPlaying) setState(() => _isPlaying = false);
+  }
+
+  Future<void> _quiet() async {
+    try {
+      await _sounds.stop();
+    } catch (e) {
+      debugPrint('Stopping the sound failed: $e');
+    }
+  }
+
+  void _mute() {
+    setState(() => _isMuted = !_isMuted);
+    if (_isMuted) {
+      unawaited(_quiet());
+    } else if (_isPlaying) {
+      _play(from: _player.value);
+    }
+  }
+
+  Future<Int16List> _mixSound() =>
+      _soundtrack ??= _sounds.mix(
+        Soundtrack(
+          cues: _movie.cues,
+          duration: _movie.duration,
+          tune: _tune,
+          song: _song,
+        ),
+      );
+
+  Future<void> _listen(String sound) async {
+    try {
+      final samples = await _sounds.mix(
+        Soundtrack(cues: [Cue(0, SoundEffect.of(sound))], duration: 1),
+      );
+      if (mounted) await _sounds.play(samples);
+    } catch (e) {
+      debugPrint('Playing the sound failed: $e');
+    }
+  }
+
+  void _setTune(Tune? tune) => _change(() {
+    _tune = tune;
+    _songFile = null;
+    _song = null;
+  });
+
+  Future<void> _pickSong() async {
+    _stop();
+    await _run(problem: "Couldn't open this song. Try another one.", () async {
+      final file = await _sounds.pickSong();
+      if (file == null || !mounted) return;
+      final song = await _readSong(file, 0);
+      if (!mounted) return;
+      _change(() {
+        _songFile = file;
+        _song = song;
+        _songStart = 0;
+      });
+    });
+  }
+
+  Future<void> _startSongAt(SongFile file, double start) async {
+    _stop();
+    await _run(problem: "Couldn't open this song. Try another one.", () async {
+      final song = await _readSong(file, start);
+      if (mounted) _change(() => _song = song);
+    });
+  }
+
+  Future<Song> _readSong(SongFile file, double start) =>
+      _sounds.readSong(file, start: start, length: ComicMovie.maxDuration);
 
   void _edit(ComicMoment moment) {
     Navigator.push(
@@ -126,6 +256,7 @@ class _SharePageState extends State<SharePage>
                 _change(() => _allMoments[index] = changed);
               },
               onLeaveOut: () => _change(() => _hidden.add(moment.id)),
+              onListen: _listen,
             ),
       ),
     );
@@ -197,17 +328,17 @@ class _SharePageState extends State<SharePage>
   }
 
   Future<String> _makeVideo() async {
+    // It isn't played again after this, because other apps are open then.
+    _stop();
     if (_videoPath case final path?) return path;
     final movie = _movie;
-    final position = _player.value;
-    _player.stop();
     _progress.value = 0;
     try {
       await _loadPhotos();
       final count = (movie.duration * ShareService.framesPerSecond).floor();
       final path = await widget.service.makeVideo(
         frameCount: count,
-        sound: mixMovieSound(movie.cues, movie.duration),
+        sound: await _mixSound(),
         drawFrame: (frame) async {
           if (!mounted) throw const _LeftPage();
           _player.value = frame / count;
@@ -225,7 +356,7 @@ class _SharePageState extends State<SharePage>
     } finally {
       if (mounted) {
         _progress.value = null;
-        _play(from: position);
+        _player.value = 0;
       }
     }
   }
@@ -279,7 +410,7 @@ class _SharePageState extends State<SharePage>
                       const _Hint('Everything is left out.')
                     else if (_isVideo) ...[
                       _buildMovie(),
-                      const _Hint('The finished video has sound effects.'),
+                      _buildMusic(),
                     ] else ...[
                       for (final (i, moments) in pages.indexed)
                         Padding(
@@ -361,39 +492,119 @@ class _SharePageState extends State<SharePage>
   Widget _buildMovie() {
     return Center(
       child: SizedBox(
-        // With the buttons, it fits on the screen.
-        height: (MediaQuery.sizeOf(context).height * 0.56).clamp(260, 640),
+        // With the music below, it fits on the screen.
+        height: (MediaQuery.sizeOf(context).height * 0.5).clamp(260, 640),
         child: AspectRatio(
           aspectRatio: ComicMovieFrame.size.aspectRatio,
           child: DecoratedBox(
             decoration: const BoxDecoration(boxShadow: _shadow),
-            child: Semantics(
-              button: true,
-              label: 'Video of your day, play or pause',
-              excludeSemantics: true,
-              child: GestureDetector(
-                onTap:
-                    () =>
-                        _player.isAnimating
-                            ? _player.stop()
-                            : _play(from: _player.value),
-                child: FittedBox(
-                  child: RepaintBoundary(
-                    key: _frameKey,
-                    child: AnimatedBuilder(
-                      animation: _player,
-                      builder:
-                          (context, _) => ComicMovieFrame(
-                            movie: _movie,
-                            time: _player.value * _movie.duration,
-                          ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Semantics(
+                  button: true,
+                  label: 'Video of your day, play or pause',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap:
+                        () => _isPlaying ? _stop() : _play(from: _player.value),
+                    child: FittedBox(
+                      child: RepaintBoundary(
+                        key: _frameKey,
+                        child: AnimatedBuilder(
+                          animation: _player,
+                          builder:
+                              (context, _) => ComicMovieFrame(
+                                movie: _movie,
+                                time: _player.value * _movie.duration,
+                              ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                if (!_isPlaying && !_isBusy)
+                  const IgnorePointer(
+                    child: Center(child: _Round(Icons.play_arrow, size: 68)),
+                  ),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Semantics(
+                    button: true,
+                    label: _isMuted ? 'Sound on' : 'Sound off',
+                    child: GestureDetector(
+                      onTap: _mute,
+                      child: _Round(
+                        _isMuted ? Icons.volume_off : Icons.volume_up,
+                        size: 48,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildMusic() {
+    final file = _songFile;
+    return Column(
+      children: [
+        const _Hint('Music'),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ComicChip(
+              'None',
+              isSelected: file == null && _tune == null,
+              onTap: () => _setTune(null),
+            ),
+            for (final tune in Tune.values)
+              ComicChip(
+                tune.label,
+                isSelected: file == null && _tune == tune,
+                onTap: () => _setTune(tune),
+              ),
+            ComicChip(
+              file?.name ?? 'From my phone',
+              icon: Icons.music_note,
+              isSelected: file != null,
+              onTap: _pickSong,
+            ),
+          ],
+        ),
+        if (file != null && file.duration > _shortestPart)
+          _buildSongStart(file),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  /// The best part of a song is hardly ever at the start.
+  Widget _buildSongStart(SongFile file) {
+    final minutes = _songStart ~/ 60;
+    final seconds = '${_songStart.floor() % 60}'.padLeft(2, '0');
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        children: [
+          Text('Starts at $minutes:$seconds', style: _hintStyle),
+          Slider(
+            value: _songStart,
+            max: file.duration - _shortestPart,
+            activeColor: AppColors.yellow,
+            inactiveColor: Colors.white54,
+            semanticFormatterCallback: (_) => '$minutes:$seconds',
+            onChanged: (start) => setState(() => _songStart = start),
+            onChangeEnd: (start) => _startSongAt(file, start),
+          ),
+        ],
       ),
     );
   }
@@ -463,11 +674,7 @@ class _SharePageState extends State<SharePage>
       children: [
         Text(
           'Making the video… ${(progress * 100).round()}%',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
+          style: _hintStyle,
         ),
         const SizedBox(height: 8),
         DecoratedBox(
@@ -487,6 +694,15 @@ class _SharePageState extends State<SharePage>
   }
 }
 
+/// How much of a song is left at least, in seconds.
+const _shortestPart = 10.0;
+
+const _hintStyle = TextStyle(
+  color: Colors.white,
+  fontSize: 17,
+  fontWeight: FontWeight.w700,
+);
+
 const _shadow = [
   BoxShadow(color: Color(0x66000000), offset: Offset(0, 5), blurRadius: 9),
 ];
@@ -499,15 +715,27 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 17,
-        fontWeight: FontWeight.w700,
-      ),
+    child: Text(text, textAlign: TextAlign.center, style: _hintStyle),
+  );
+}
+
+/// A round sign on the video.
+class _Round extends StatelessWidget {
+  final IconData icon;
+  final double size;
+
+  const _Round(this.icon, {required this.size});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: const BoxDecoration(
+      color: AppColors.yellow,
+      shape: BoxShape.circle,
+      border: Border.fromBorderSide(inkSide),
     ),
+    child: Icon(icon, size: size * 0.6, color: AppColors.ink),
   );
 }
 

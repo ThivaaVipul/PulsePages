@@ -15,8 +15,11 @@ page. It looks like a comic taped into a scrapbook.
   picks one of 164 drawings when there's no photo.
 - **One tap writes the journal.** You can edit it, let the AI write it again, or delete it.
 - **Share a day as a comic page or a video.** Tap a panel to change its words, bubble,
-  sound or drawing, or leave it out. Photos are turned into comic drawings, and everything
-  is made on the phone.
+  sound, drawing or effect, or leave it out. Photos are turned into comic drawings, and
+  everything is made on the phone.
+- **Give the video music.** HONK! honks and CLICK! clicks. The sounds and four tunes are
+  calculated in the app, and the pictures change on the beat. A song from the phone works
+  too.
 - **Look back.** The calendar marks the days with a journal, and goes back twelve months.
 
 <p align="center">

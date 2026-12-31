@@ -9,6 +9,7 @@ import 'package:pulsepages/components/comic_picture.dart';
 import 'package:pulsepages/components/desk.dart';
 import 'package:pulsepages/components/sticker_text.dart';
 import 'package:pulsepages/models/comic_moment.dart';
+import 'package:pulsepages/models/panel_effect.dart';
 import 'package:pulsepages/models/pictures.dart';
 import 'package:pulsepages/theme.dart';
 
@@ -21,12 +22,16 @@ class EditPanelPage extends StatefulWidget {
   final ValueChanged<ComicMoment> onChanged;
   final VoidCallback onLeaveOut;
 
+  /// Plays a sound word, like in the video.
+  final ValueChanged<String> onListen;
+
   const EditPanelPage({
     super.key,
     required this.moment,
     required this.showPlace,
     required this.onChanged,
     required this.onLeaveOut,
+    required this.onListen,
   });
 
   @override
@@ -61,6 +66,7 @@ class _EditPanelPageState extends State<EditPanelPage> {
   void _setSound(String sound) {
     _sound.text = sound;
     _change(_moment.copyWith(sound: sound));
+    if (sound.isNotEmpty) widget.onListen(sound);
   }
 
   @override
@@ -174,6 +180,19 @@ class _EditPanelPageState extends State<EditPanelPage> {
                                 sound,
                                 isSelected: _moment.sound == sound,
                                 onTap: () => _setSound(sound),
+                              ),
+                          ]),
+                          const SizedBox(height: 22),
+                          const _Label('Effect'),
+                          _buildChips([
+                            for (final effect in PanelEffect.values)
+                              ComicChip(
+                                effect.label,
+                                isSelected: _moment.effect == effect,
+                                onTap:
+                                    () => _change(
+                                      _moment.copyWith(effect: effect),
+                                    ),
                               ),
                           ]),
                           const SizedBox(height: 22),

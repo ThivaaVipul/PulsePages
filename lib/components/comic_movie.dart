@@ -2,14 +2,16 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:pulsepages/audio/sound_effect.dart';
+import 'package:pulsepages/audio/soundtrack.dart';
 import 'package:pulsepages/components/comic_page.dart';
 import 'package:pulsepages/components/comic_panel.dart';
 import 'package:pulsepages/components/comic_picture.dart';
 import 'package:pulsepages/components/desk.dart';
 import 'package:pulsepages/components/print_card.dart';
+import 'package:pulsepages/components/scene_change.dart';
 import 'package:pulsepages/components/sticker_text.dart';
 import 'package:pulsepages/models/comic_moment.dart';
-import 'package:pulsepages/models/movie_sound.dart';
 import 'package:pulsepages/theme.dart';
 
 /// The plan of a video: the title, every moment on the whole screen, and the
@@ -25,6 +27,9 @@ class ComicMovie {
   final bool showPlaces;
   final int layout;
 
+  /// The tempo of the music, in beats per minute. New scenes start on a beat.
+  final double? tempo;
+
   final _starts = <double>[];
   final _pageStarts = <double>[];
   late final List<List<ComicMoment>> pages = comicPages(moments);
@@ -39,16 +44,17 @@ class ComicMovie {
     required this.moments,
     this.showPlaces = true,
     this.layout = 0,
+    this.tempo,
   }) {
-    var time = _titleDuration;
+    var time = _nextBeat(_titleDuration);
     for (final moment in moments) {
       _starts.add(time);
       // Long words need more time to read.
-      time += 2.3 + max(0, moment.words.length - 25) * 0.025;
+      time = _nextBeat(time + 2.3 + max(0, moment.words.length - 25) * 0.025);
     }
     for (final page in pages) {
       _pageStarts.add(time);
-      time += 0.5 + page.length * _landingGap + 1.9;
+      time = _nextBeat(time + 0.5 + page.length * _landingGap + 1.9);
     }
     _speed = max(1, time / maxDuration);
     duration = time / _speed;
@@ -56,19 +62,30 @@ class ComicMovie {
 
   static const _landingGap = 0.16;
 
-  List<MovieCue> get cues => [
-    const MovieCue(0.15, MovieSound.boom),
+  double _nextBeat(double time) {
+    final tempo = this.tempo;
+    if (tempo == null) return time;
+    // Not a beat later because of a rounding error.
+    return (time * tempo / 60 - 0.001).ceil() * 60 / tempo;
+  }
+
+  /// The scenes after the title take turns with these.
+  SceneChange changeTo(int scene) =>
+      SceneChange.values[(scene - 1 + layout) % SceneChange.values.length];
+
+  List<Cue> get cues => [
+    const Cue(0.15, SoundEffect.boom),
     for (final (i, start) in _starts.indexed) ...[
-      MovieCue(start / _speed, MovieSound.flip),
-      if (moments[i].sound.isNotEmpty)
-        MovieCue((start + 0.62) / _speed, MovieSound.boom),
+      Cue(start / _speed, changeTo(i + 1).sound),
+      if (moments[i].sound.trim().isNotEmpty)
+        Cue((start + 0.62) / _speed, SoundEffect.of(moments[i].sound)),
       if (moments[i].words.isNotEmpty)
-        MovieCue((start + 0.85) / _speed, MovieSound.pop),
+        Cue((start + 0.85) / _speed, SoundEffect.pop),
     ],
     for (final (i, start) in _pageStarts.indexed) ...[
-      MovieCue(start / _speed, MovieSound.flip),
+      Cue(start / _speed, changeTo(moments.length + i + 1).sound),
       for (var panel = 0; panel < pages[i].length; panel++)
-        MovieCue((start + 0.55 + panel * _landingGap) / _speed, MovieSound.pop),
+        Cue((start + 0.55 + panel * _landingGap) / _speed, SoundEffect.pop),
     ],
   ];
 }
@@ -90,18 +107,8 @@ class ComicMovieFrame extends StatelessWidget {
     if (scene < 0) scene = 0;
     final now = time - starts[scene];
 
-    // The next scene pushes the last one away.
-    final slide =
-        scene == 0
-            ? 1.0
-            : Curves.easeOutCubic.transform((now / 0.34).clamp(0, 1));
-    final direction = switch (scene % 3) {
-      0 => const Offset(0, 1),
-      1 => const Offset(1, 0),
-      _ => const Offset(-1, 0),
-    };
-    Offset move(double by) =>
-        Offset(direction.dx * by * size.width, direction.dy * by * size.height);
+    final next = _buildScene(scene, now);
+    final change = scene == 0 ? null : movie.changeTo(scene);
 
     return MediaQuery.withNoTextScaling(
       child: SizedBox.fromSize(
@@ -109,20 +116,15 @@ class ComicMovieFrame extends StatelessWidget {
         child: ClipRect(
           child: ColoredBox(
             color: AppColors.paper,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (slide < 1)
-                  Transform.translate(
-                    offset: move(-slide),
-                    child: _buildScene(scene - 1, time - starts[scene - 1]),
-                  ),
-                Transform.translate(
-                  offset: move(1 - slide),
-                  child: _buildScene(scene, now),
-                ),
-              ],
-            ),
+            child:
+                change == null || now >= change.length
+                    ? next
+                    : ChangingScenes(
+                      change: change,
+                      progress: now / change.length,
+                      last: _buildScene(scene - 1, time - starts[scene - 1]),
+                      next: ColoredBox(color: AppColors.paper, child: next),
+                    ),
           ),
         ),
       ),
@@ -130,7 +132,8 @@ class ComicMovieFrame extends StatelessWidget {
   }
 
   Widget _buildScene(int scene, double now) {
-    if (scene == 0) return _TitleScene(movie, now);
+    // The first picture is the preview in WhatsApp, so the title is there.
+    if (scene == 0) return _TitleScene(movie, now == 0 ? 1 : now);
     final moment = scene - 1;
     if (moment < movie.moments.length) {
       return _MomentScene(movie, moment, now);
@@ -257,6 +260,7 @@ class _MomentScene extends StatelessWidget {
           sound: _slam(now, 0.46),
           words: _pop(now, 0.8),
           turn: now * 0.22,
+          time: now,
           zoom: 1.02 + now * 0.035,
         ),
       ),

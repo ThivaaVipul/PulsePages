@@ -13,10 +13,12 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/intl.dart';
 import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
+import 'package:pulsepages/audio/synth.dart';
 import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/main.dart' as app;
 import 'package:pulsepages/screens/auth/login_page.dart';
 import 'package:pulsepages/screens/edit_event_page.dart';
+import 'package:pulsepages/services/sound_service.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import 'fakes.dart';
@@ -270,6 +272,7 @@ void main() {
     step('make a video of the comic');
     share.shared.clear();
     await tap(tester, find.text('Video'));
+    await tap(tester, find.text('Beat'));
     await tap(tester, find.text('Share'));
     // The emulator is much slower than a phone.
     await waitUntil(
@@ -286,6 +289,22 @@ void main() {
     );
     await tap(tester, find.text('Save to gallery'));
     await waitFor(tester, find.text('Saved to your gallery'));
+
+    step('read the sound of the video like a song, and play it');
+    const sounds = SoundService();
+    final song = await sounds.readSong(
+      SongFile(
+        uri: Uri.file(video.path).toString(),
+        name: 'Video',
+        duration: 5,
+      ),
+      start: 1,
+      length: 2,
+    );
+    expect(song.samples.length / sampleRate, closeTo(2, 0.3));
+    expect(song.samples.any((sample) => sample.abs() > 1000), isTrue);
+    await sounds.play(song.samples, start: 0.5);
+    await sounds.stop();
     await tap(tester, find.byType(BackButton));
 
     step('save an edited journal');

@@ -3,6 +3,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pulsepages/audio/soundtrack.dart';
+import 'package:pulsepages/audio/synth.dart';
+import 'package:pulsepages/audio/tune.dart';
 import 'package:pulsepages/components/comic_movie.dart';
 import 'package:pulsepages/components/comic_page.dart';
 import 'package:pulsepages/components/comic_panel.dart';
@@ -10,9 +13,10 @@ import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/components/word_bubble.dart';
 import 'package:pulsepages/models/comic_moment.dart';
 import 'package:pulsepages/models/day_event.dart';
-import 'package:pulsepages/models/movie_sound.dart';
+import 'package:pulsepages/models/panel_effect.dart';
 import 'package:pulsepages/screens/share_page.dart';
 import 'package:pulsepages/services/share_service.dart';
+import 'package:pulsepages/services/sound_service.dart';
 import 'package:pulsepages/theme.dart';
 
 class FakeShareService extends ShareService {
@@ -53,6 +57,45 @@ class FakeShareService extends ShareService {
 
   @override
   Future<void> saveVideo(String path) async => saved.add(path);
+}
+
+class FakeSoundService extends SoundService {
+  final mixed = <Soundtrack>[];
+
+  /// Where every sound was started. A null is a stop.
+  final played = <double?>[];
+  final starts = <double>[];
+  SongFile? song;
+  bool canRead = true;
+
+  bool get isPlaying => played.isNotEmpty && played.last != null;
+
+  @override
+  Future<Int16List> mix(Soundtrack soundtrack) async {
+    mixed.add(soundtrack);
+    return Int16List((soundtrack.duration * sampleRate).ceil());
+  }
+
+  @override
+  Future<void> play(Int16List samples, {double start = 0}) async =>
+      played.add(start);
+
+  @override
+  Future<void> stop() async => played.add(null);
+
+  @override
+  Future<SongFile?> pickSong() async => song;
+
+  @override
+  Future<Song> readSong(
+    SongFile file, {
+    required double start,
+    required double length,
+  }) async {
+    if (!canRead) throw StateError('no audio');
+    starts.add(start);
+    return Song(Int16List(sampleRate));
+  }
 }
 
 void main() {
@@ -107,7 +150,11 @@ void main() {
   });
 
   late FakeShareService service;
-  setUp(() => service = FakeShareService());
+  late FakeSoundService sounds;
+  setUp(() {
+    service = FakeShareService();
+    sounds = FakeSoundService();
+  });
 
   Future<void> show(
     WidgetTester tester,
@@ -124,6 +171,7 @@ void main() {
           title: title,
           events: events,
           service: service,
+          sounds: sounds,
         ),
       ),
     );
@@ -195,7 +243,7 @@ void main() {
   });
 
   testWidgets('changes a panel', (tester) async {
-    tester.view.physicalSize = const Size(400, 1200);
+    tester.view.physicalSize = const Size(400, 1500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await show(tester, events(3));
@@ -203,6 +251,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Words'), 'So tired');
     await tap(tester, find.text('Thought'));
     await tap(tester, find.text('Zzz'));
+    await tap(tester, find.text('Hearts'));
     await tap(tester, find.bySemanticsLabel('Background 4'));
     await tap(tester, find.text('Done'));
 
@@ -213,10 +262,16 @@ void main() {
       find.ancestor(of: onPage('So tired'), matching: find.byType(WordBubble)),
     );
     expect(bubble.shape, WordShape.thought);
+    final panel = tester.widget<ComicPanel>(
+      find.ancestor(of: onPage('So tired'), matching: find.byType(ComicPanel)),
+    );
+    expect(panel.moment.effect, PanelEffect.hearts);
+    // The new sound was played.
+    expect(sounds.isPlaying, isTrue);
 
     // The change is kept without "Done", and an empty sound is no sound.
     await open(tester, 'So tired');
-    await tap(tester, find.text('None'));
+    await tap(tester, find.text('None').first);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(onPage('Zzz!'), findsNothing);
@@ -285,7 +340,7 @@ void main() {
         service.frames.map((f) => Object.hashAll(f)).toSet().length,
         greaterThan(2),
       );
-      expect(service.sound!.length, greaterThan(5 * movieSampleRate));
+      expect(service.sound!.length, greaterThan(5 * sampleRate));
 
       await press(tester, 'Save to gallery');
       expect(service.saved, ['video1.mp4']);
@@ -314,6 +369,80 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(time(), closeTo(2, 0.1));
+    });
+
+    testWidgets('is played again with its sound', (tester) async {
+      await showVideo(tester);
+      expect(sounds.mixed.single.tune, Tune.happy);
+      expect(sounds.played.last, 0);
+      final duration = sounds.mixed.single.duration;
+      await tester.pump(Duration(milliseconds: (duration * 1000).round() + 50));
+      await tester.pump();
+      expect(sounds.played.where((start) => start == 0), hasLength(2));
+      // It wasn't mixed again.
+      expect(sounds.mixed, hasLength(1));
+
+      await tester.tap(find.bySemanticsLabel('Sound off'));
+      await tester.pump();
+      expect(sounds.isPlaying, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.bySemanticsLabel('Sound on'));
+      await tester.pump();
+      expect(sounds.played.last, closeTo(1, 0.2));
+
+      await tester.tap(find.text('Picture'));
+      await tester.pumpAndSettle();
+      expect(sounds.isPlaying, isFalse);
+    });
+
+    Future<void> choose(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.pump();
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('can have other music', (tester) async {
+      await showVideo(tester);
+      await choose(tester, 'Beat');
+      expect(sounds.mixed.last.tune, Tune.beat);
+      await choose(tester, 'None');
+      expect(sounds.mixed.last.tune, isNull);
+      expect(sounds.mixed.last.cues, isNotEmpty);
+      await tester.pumpWidget(const SizedBox());
+      expect(sounds.isPlaying, isFalse);
+    });
+
+    testWidgets('can have a song from the phone', (tester) async {
+      await showVideo(tester);
+      // Going back without a song keeps the music.
+      await choose(tester, 'From my phone');
+      expect(find.text('From my phone'), findsOneWidget);
+
+      sounds.song = const SongFile(uri: 'a', name: 'Our song', duration: 200);
+      await choose(tester, 'From my phone');
+      expect(find.text('Our song'), findsOneWidget);
+      expect(sounds.mixed.last.song, isNotNull);
+      expect(find.text('Starts at 0:00'), findsOneWidget);
+
+      await tester.ensureVisible(find.byType(Slider));
+      await tester.pump();
+      await tester.tapAt(tester.getCenter(find.byType(Slider)));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Starts at 1:35'), findsOneWidget);
+      expect(sounds.starts, [0, 95]);
+
+      sounds.canRead = false;
+      await choose(tester, 'Our song');
+      expect(find.textContaining("Couldn't open this song"), findsOneWidget);
+      expect(find.text('Our song'), findsOneWidget);
+
+      await choose(tester, 'Chill');
+      expect(sounds.mixed.last.song, isNull);
+      expect(sounds.mixed.last.tune, Tune.chill);
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('is stopped when the user goes back', (tester) async {

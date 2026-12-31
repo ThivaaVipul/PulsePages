@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:pulsepages/models/day_event.dart';
+import 'package:pulsepages/models/panel_effect.dart';
 import 'package:pulsepages/models/pictures.dart';
 
 /// Sounds to pick from, for when the AI's one doesn't fit.
@@ -14,6 +15,10 @@ const comicSounds = [
   'Yay',
   'Sigh',
   'Zzz',
+  'Honk',
+  'Plop',
+  'Ding',
+  'Squeak',
 ];
 
 /// How the words of a panel look.
@@ -59,6 +64,7 @@ class ComicMoment {
 
   /// The photo looks like a drawing.
   final bool isDrawn;
+  final PanelEffect effect;
 
   const ComicMoment({
     required this.id,
@@ -71,9 +77,11 @@ class ComicMoment {
     required this.picture,
     this.color = 0,
     this.isDrawn = true,
+    this.effect = PanelEffect.none,
   });
 
   factory ComicMoment.of(DayEvent event, int index) {
+    final picture = pictureFor(event);
     final place = event.placeName?.split(',').first.trim() ?? '';
     return ComicMoment(
       id: event.id,
@@ -83,8 +91,11 @@ class ComicMoment {
       words: event.description,
       shape: WordShape.of(event.description),
       sound: event.sound ?? '',
-      picture: pictureFor(event),
+      picture: picture,
       color: index,
+      // A photo shows the real weather.
+      effect:
+          event.imageUrl == null ? PanelEffect.of(picture) : PanelEffect.none,
     );
   }
 
@@ -95,6 +106,7 @@ class ComicMoment {
     String? picture,
     int? color,
     bool? isDrawn,
+    PanelEffect? effect,
   }) => ComicMoment(
     id: id,
     time: time,
@@ -106,5 +118,6 @@ class ComicMoment {
     picture: picture ?? this.picture,
     color: color ?? this.color,
     isDrawn: isDrawn ?? this.isDrawn,
+    effect: effect ?? this.effect,
   );
 }

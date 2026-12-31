@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_quick_video_encoder/flutter_quick_video_encoder.dart';
 import 'package:gal/gal.dart';
-import 'package:pulsepages/models/movie_sound.dart';
+import 'package:pulsepages/audio/synth.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Takes the comic of a day out of the app, as pictures or as a video.
@@ -54,12 +54,12 @@ class ShareService {
       videoBitrate: 4000000,
       profileLevel: ProfileLevel.any,
       audioChannels: 1,
-      audioBitrate: 96000,
-      sampleRate: movieSampleRate,
+      audioBitrate: 128000,
+      sampleRate: sampleRate,
       filepath: path,
     );
     try {
-      const samples = movieSampleRate ~/ framesPerSecond;
+      const samples = sampleRate ~/ framesPerSecond;
       for (var i = 0; i < frameCount; i++) {
         await FlutterQuickVideoEncoder.appendVideoFrame(await drawFrame(i));
         final part = Int16List(samples);

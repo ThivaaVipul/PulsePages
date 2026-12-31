@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:pulsepages/components/comic_photo.dart';
 import 'package:pulsepages/components/comic_picture.dart';
+import 'package:pulsepages/components/panel_effect_painter.dart';
 import 'package:pulsepages/components/print_card.dart';
 import 'package:pulsepages/components/stamp.dart';
 import 'package:pulsepages/components/sticker_text.dart';
@@ -73,12 +74,16 @@ class PanelPose {
   /// Moves closer to the photo.
   final double zoom;
 
+  /// Moves the effect, in seconds.
+  final double time;
+
   const PanelPose({
     this.picture = 1,
     this.sound = 1,
     this.words = 1,
     this.turn = 0,
     this.zoom = 1,
+    this.time = 1.3,
   });
 }
 
@@ -162,6 +167,12 @@ class ComicPanel extends StatelessWidget {
                           : _buildDrawing(
                             pictureRect.shift(-shape.bounds.topLeft),
                           ),
+                ),
+                Positioned.fromRect(
+                  rect: shape.bounds,
+                  child: CustomPaint(
+                    painter: PanelEffectPainter(moment.effect, pose.time),
+                  ),
                 ),
               ],
             ),
