@@ -26,7 +26,7 @@ Rules for the photo:
 Rules for the caption:
 - At most 10 words, like the title of a comic episode.
 - With a photo, always name the main thing in it. When the user jokes or asks what it is, play along and answer.
-- Without a photo, say what the user said in a playful way.
+- The user's own words stand right above the caption, so never repeat them. Say it in a new, playful way.
 - Every fact must come from the user or be clearly visible in the photo. Never add a task, problem, plan, reason, feeling, person, time or weather. If you add anything, the diary is wrong.
 - Something the user is still doing isn't finished.
 - No emoji, hashtags, quotation marks or exclamation marks.
@@ -85,18 +85,37 @@ export async function writeCaption(body, userId, env) {
   const usedPictures = words(body.usedPictures);
   const pictures = PICTURES.filter((picture) => !usedPictures.includes(picture));
 
-  let content = event;
-  if (body.imageUrl) {
-    const image = await fetchSmallImage(body.imageUrl, userId, env);
-    content = [
-      { type: 'text', text: event },
-      { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } },
-    ];
-  }
+  const image = body.imageUrl && (await fetchSmallImage(body.imageUrl, userId, env));
   // Looking at a photo needs a bit more thinking.
   const effort = body.imageUrl ? 'low' : 'minimal';
-  const panel = toPanel(await askAi(CAPTION_MODELS, captionRules(pictures), content, 1000, env, effort));
-  return { ...panel, photo: body.imageUrl ? panel.photo : null };
+  const ask = async (prompt) => {
+    const content = image
+      ? [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } },
+        ]
+      : prompt;
+    const panel = toPanel(await askAi(CAPTION_MODELS, captionRules(pictures), content, 1000, env, effort));
+    return { ...panel, photo: image ? panel.photo : null };
+  };
+
+  const panel = await ask(event);
+  if (!repeats(panel.caption, description)) return panel;
+  try {
+    const second = await ask(`${event}\nThis caption only repeats the user, write another one: ${panel.caption}`);
+    if (!repeats(second.caption, description)) return second;
+  } catch {
+    // The rest of the first answer is still good.
+  }
+  // No caption is better than the same text twice.
+  return { ...panel, caption: '' };
+}
+
+/** Whether the caption has no words of its own. */
+function repeats(caption, description) {
+  const wordsOf = (value) => value.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  const known = new Set([...wordsOf(description), 'a', 'an', 'the', 'i', 'my']);
+  return wordsOf(caption).every((word) => known.has(word));
 }
 
 export async function writeJournal(body, _userId, env) {

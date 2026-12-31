@@ -163,7 +163,7 @@ test('writes a caption from a small version of the photo', async () => {
 });
 
 test('writes a caption without a photo', async () => {
-  aiReplies = ['A walk.', 'A walk.'];
+  aiReplies = ['Out by the sea.', 'Out by the sea.'];
   await call('/caption', { description: 'Walk', placeName: 'Galle' });
   await call('/caption', { description: 'Walk' });
   const [first, second] = requests.map((request) => JSON.parse(request.body).messages[1].content);
@@ -172,10 +172,10 @@ test('writes a caption without a photo', async () => {
 });
 
 test('leaves out a sound or picture the app can\'t show', async () => {
-  aiReplies = ['A walk.', 'Caption: A walk.\nSound: tap tap tap tap\nPicture: dinosaur'];
+  aiReplies = ['Out by the sea.', 'Caption: Out by the sea.\nSound: tap tap tap tap\nPicture: dinosaur'];
   for (let i = 0; i < 2; i++) {
     const { body } = await call('/caption', { description: 'Walk' });
-    assert.deepEqual(body, { photo: null, caption: 'A walk.', sound: null, picture: null });
+    assert.deepEqual(body, { photo: null, caption: 'Out by the sea.', sound: null, picture: null });
   }
 });
 
@@ -183,6 +183,21 @@ test('keeps captions in other languages whole', async () => {
   aiReplies = ['Caption: கடலோரம் ஒரு நடை.\nSound: Whoosh\nPicture: sea'];
   const { body } = await call('/caption', { description: 'கடற்கரை' });
   assert.deepEqual(body, { photo: null, caption: 'கடலோரம் ஒரு நடை.', sound: 'Whoosh', picture: 'sea' });
+});
+
+test('asks again when the caption only repeats the user', async () => {
+  const event = { description: 'Building the credit book app' };
+  aiReplies = ['Caption: Building the credit book app.\nSound: Bang\nPicture: hammer', 'Caption: App under construction\nSound: Clang\nPicture: tools'];
+  assert.equal((await call('/caption', event)).body.caption, 'App under construction');
+  assert.match(JSON.parse(requests[1].body).messages[1].content, /only repeats the user/);
+
+  // Leaves it out when that doesn't help, but keeps the rest.
+  const none = { photo: null, caption: '', sound: 'Bang', picture: 'hammer' };
+  const repeated = 'Caption: The credit book app\nSound: Bang\nPicture: hammer';
+  aiReplies = [repeated, repeated];
+  assert.deepEqual((await call('/caption', event)).body, none);
+  aiReplies = [repeated];
+  assert.deepEqual((await call('/caption', event)).body, none);
 });
 
 test('knows the same pictures as the app', async () => {
