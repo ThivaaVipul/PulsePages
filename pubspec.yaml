@@ -58,6 +58,7 @@ dependencies:
   flutter_svg: ^2.5.1
   share_plus: ^13.3.1
   gal: ^3.0.2
+  flutter_quick_video_encoder: ^1.7.2
 flutter_icons:
   android: true
   ios: true
@@ -98,6 +99,10 @@ flutter:
   assets:
     - assets/google_icon.png
     - assets/pictures/
+
+  # Makes the photos of a comic look drawn.
+  shaders:
+    - shaders/comic_photo.frag
 
   fonts:
     - family: Bangers

@@ -16,15 +16,11 @@ class ComicPicture extends StatelessWidget {
   /// Moves the drawing away from a sticker.
   final Alignment alignment;
 
-  /// Keeps the drawing out of the way of a text at the bottom.
-  final double bottomSpace;
-
   const ComicPicture(
     this.name, {
     super.key,
     this.index = 0,
     this.alignment = Alignment.center,
-    this.bottomSpace = 0,
   });
 
   @override
@@ -38,17 +34,14 @@ class ComicPicture extends StatelessWidget {
       ),
       child: ClipRect(
         child: CustomPaint(
-          painter: _BackgroundPainter(index),
-          child: Padding(
-            padding: EdgeInsets.only(bottom: bottomSpace),
-            child: Align(
-              alignment: alignment,
-              child: FractionallySizedBox(
-                heightFactor: 0.78,
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: SvgPicture.asset(pictureAsset(name)),
-                ),
+          painter: ComicBackground(index),
+          child: Align(
+            alignment: alignment,
+            child: FractionallySizedBox(
+              heightFactor: 0.78,
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: SvgPicture.asset(pictureAsset(name)),
               ),
             ),
           ),
@@ -58,14 +51,20 @@ class ComicPicture extends StatelessWidget {
   }
 }
 
-class _BackgroundPainter extends CustomPainter {
+/// Dots or rays in one of five colors.
+class ComicBackground extends CustomPainter {
+  static const count = 5;
+
   final int index;
 
-  const _BackgroundPainter(this.index);
+  /// Turns the rays, in radians.
+  final double turn;
+
+  const ComicBackground(this.index, {this.turn = 0});
 
   @override
   void paint(Canvas canvas, Size size) {
-    switch (index % 5) {
+    switch (index % count) {
       case 0:
         _paintDots(canvas, size, AppColors.pink);
       case 1:
@@ -89,13 +88,13 @@ class _BackgroundPainter extends CustomPainter {
     }
   }
 
-  static void _paintRays(Canvas canvas, Size size, Color color, Color ray) {
+  void _paintRays(Canvas canvas, Size size, Color color, Color ray) {
     canvas.drawRect(Offset.zero & size, Paint()..color = color);
     final center = size.center(Offset.zero);
     for (var i = 0; i < 12; i++) {
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: size.longestSide),
-        i * pi / 6,
+        turn + i * pi / 6,
         pi / 12,
         true,
         Paint()..color = ray,
@@ -104,6 +103,6 @@ class _BackgroundPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BackgroundPainter oldDelegate) =>
-      oldDelegate.index != index;
+  bool shouldRepaint(ComicBackground oldDelegate) =>
+      oldDelegate.index != index || oldDelegate.turn != turn;
 }
