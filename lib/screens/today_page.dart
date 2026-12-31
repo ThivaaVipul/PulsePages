@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:pulsepages/components/event_composer.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/models/day_event.dart';
 import 'package:pulsepages/screens/edit_event_page.dart';
 import 'package:pulsepages/screens/today_view.dart';
 import 'package:pulsepages/services/backend_service.dart';
 import 'package:pulsepages/services/caption_writer.dart';
+import 'package:pulsepages/services/day_store.dart';
 
 /// Loads and saves today's events. TodayView shows them.
 class TodayPage extends StatefulWidget {
@@ -51,14 +51,8 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
   void _showDay(DateTime day) {
     _day = day;
-    _events = _eventsOf(day).orderBy('timestamp').snapshots();
+    _events = DayStore.events(day).orderBy('timestamp').snapshots();
   }
-
-  CollectionReference<Map<String, dynamic>> _eventsOf(DateTime day) =>
-      FirebaseFirestore.instance
-          .collection('events')
-          .doc(FirebaseAuth.instance.currentUser?.uid)
-          .collection(DateFormat('yyyy-MM-dd').format(day));
 
   Future<bool> _addEvent(NewEvent newEvent) async {
     String? imageUrl;
@@ -73,7 +67,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     }
 
     final now = DateTime.now();
-    final event = _eventsOf(now).doc();
+    final event = DayStore.events(now).doc();
     final place = newEvent.place;
 
     // Firestore shows the event at once and syncs it when there's a connection,
@@ -107,10 +101,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   }
 
   void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) showMessage(context, message);
   }
 
   @override

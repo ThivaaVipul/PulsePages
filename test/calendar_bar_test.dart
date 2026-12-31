@@ -26,9 +26,7 @@ void main() {
   /// The numbers of the highlighted days.
   List<String?> highlighted(WidgetTester tester) => [
     for (final text in tester.widgetList<Text>(find.byType(Text)))
-      if (text.style?.color == Colors.white &&
-          text.style?.fontWeight == FontWeight.bold)
-        text.data,
+      if (text.style?.fontWeight == FontWeight.bold) text.data,
   ];
 
   testWidgets('highlights only the selected day', (tester) async {
@@ -49,8 +47,8 @@ void main() {
       selected: DateTime(2026, 11, 5),
       lastDay: DateTime(2026, 11, 30),
     );
-    expect(highlighted(tester), ['05']);
-    expect(find.text('05').hitTestable(), findsOneWidget);
+    expect(highlighted(tester), ['5']);
+    expect(find.text('5').hitTestable(), findsOneWidget);
   });
 
   testWidgets('reports the tapped day', (tester) async {

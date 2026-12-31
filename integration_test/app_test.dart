@@ -126,7 +126,7 @@ void main() {
     await tap(tester, find.text('Change Image'));
     await tap(tester, find.text('Choose from gallery'));
     await tap(tester, find.text('Save'));
-    await waitFor(tester, find.text('Event updated successfully!'));
+    await waitFor(tester, find.text('Event saved'));
 
     event = (await events.get()).docs.single;
     expect(event['imageUrl'], endsWith('/$folder/photo2.png'));
@@ -143,7 +143,9 @@ void main() {
     await tap(tester, find.text('Change Image'));
     await tap(tester, find.text('Choose from gallery'));
     await tap(tester, find.text('Save'));
-    await waitFor(tester, find.textContaining('Failed to update event'));
+    await waitFor(tester, find.textContaining("Couldn't save your changes"));
+    // The page stays open, to try again.
+    await tap(tester, find.byType(BackButton));
 
     event = (await events.get()).docs.single;
     expect(event['imageUrl'], endsWith('/$folder/photo2.png'));
@@ -185,26 +187,32 @@ void main() {
     step('write a journal');
     services.aiReply = journalReply('A day by the sea');
     await tap(tester, find.text('Write my journal'));
-    await waitFor(tester, find.text('Regenerate Journal'));
+    await waitFor(tester, find.text('Write again'));
     expect((await journal.get())['content'], contains('A day by the sea'));
 
     expect(services.aiRequests.last['events'], hasLength(2));
 
+    step('ask before replacing the journal');
+    final requestsBefore = services.aiRequests.length;
+    await tap(tester, find.text('Write again'));
+    await tap(tester, find.text('Cancel'));
+    expect(services.aiRequests, hasLength(requestsBefore));
+
     step('keep the journal when the AI is not available');
     services.aiReply = null;
-    await tap(tester, find.text('Regenerate Journal'));
+    await writeAgain(tester);
     await waitFor(tester, find.textContaining('The AI is not available'));
     expect((await journal.get())['content'], contains('A day by the sea'));
 
     step('keep the journal when the new one is cut off');
     services.aiReply = '[{"insert": "Broken\\n"}, {"insert": "Today I';
-    await tap(tester, find.text('Regenerate Journal'));
+    await writeAgain(tester);
     await waitFor(tester, find.textContaining('Nothing was changed'));
     expect((await journal.get())['content'], contains('A day by the sea'));
 
     step('regenerate the journal');
     services.aiReply = journalReply('Crab and a long walk');
-    await tap(tester, find.text('Regenerate Journal'));
+    await writeAgain(tester);
     await waitUntil(
       tester,
       () async =>
@@ -212,27 +220,27 @@ void main() {
     );
 
     step('save an edited journal');
-    await waitFor(tester, find.text('Regenerate Journal'));
-    await tap(tester, find.byIcon(Icons.edit));
-    await tap(tester, find.byIcon(Icons.save));
-    await waitFor(tester, find.text('Journal saved successfully!'));
+    await waitFor(tester, find.text('Write again'));
+    await tap(tester, find.text('Edit'));
+    await tap(tester, find.text('Save'));
+    await waitFor(tester, find.text('Journal saved'));
     expect((await journal.get()).data(), contains('updatedAt'));
 
     step("open today's journal without writing it again");
     final requests = services.aiRequests.length;
     await tap(tester, find.text('Today'));
     await tap(tester, find.text('Write my journal'));
-    await waitFor(tester, find.text('Regenerate Journal'));
+    await waitFor(tester, find.text('Write again'));
     expect(services.aiRequests, hasLength(requests));
     expect((await journal.get()).data(), contains('updatedAt'));
 
     step('ask before deleting the journal');
-    await tap(tester, find.text('Delete Journal'));
+    await tap(tester, find.text('Delete'));
     await tap(tester, find.text('Cancel'));
     expect((await journal.get()).exists, isTrue);
-    await tap(tester, find.text('Delete Journal'));
+    await tap(tester, find.text('Delete'));
     await tap(tester, inDialog('Delete'));
-    await waitFor(tester, find.text('Journal deleted successfully!'));
+    await waitFor(tester, find.text('Journal deleted'));
     expect((await journal.get()).exists, isFalse);
 
     step('change an event after its day is over');
@@ -254,7 +262,7 @@ void main() {
     await openEvent(tester, lateEvent);
     await enterText(tester, field('Event Description'), 'Last train');
     await tap(tester, find.text('Save'));
-    await waitFor(tester, find.text('Event updated successfully!'));
+    await waitFor(tester, find.text('Event saved'));
     expect((await lateEvent.get())['description'], 'Last train');
 
     step('ask before deleting an event');
@@ -265,7 +273,7 @@ void main() {
     expect(services.imageLog, hasLength(3));
     await tap(tester, find.text('Delete'));
     await tap(tester, inDialog('Delete'));
-    await waitFor(tester, find.text('Event deleted successfully!'));
+    await waitFor(tester, find.text('Event deleted'));
     expect((await lateEvent.get()).exists, isFalse);
     expect(services.imageLog.last, 'delete $folder/late');
   });
@@ -337,6 +345,11 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.pump(const Duration(milliseconds: 300));
   await tester.tap(finder);
   await tester.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> writeAgain(WidgetTester tester) async {
+  await tap(tester, find.text('Write again'));
+  await tap(tester, inDialog('Write again'));
 }
 
 Finder inDialog(String text) =>

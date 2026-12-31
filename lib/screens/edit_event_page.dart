@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:photo_view/photo_view.dart';
 import 'dart:io';
-import 'package:pulsepages/components/confirm_delete.dart';
+import 'package:pulsepages/components/confirm.dart';
 import 'package:pulsepages/components/pick_photo.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/services/backend_service.dart';
 
 class EditEventPage extends StatefulWidget {
@@ -54,29 +55,20 @@ class _EditEventPageState extends State<EditEventPage> {
     if (photo != null && mounted) setState(() => _newImage = photo);
   }
 
+  /// The event is already saved or gone, so there's nothing the user can do if
+  /// this fails.
   Future<void> _deleteImage(String imageUrl) async {
     try {
       await BackendService.deleteImage(imageUrl);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to delete image: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      debugPrint('Deleting the photo failed: $e');
     }
   }
 
-  Future<void> updateEvent() async {
-    FocusScope.of(context).unfocus();
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
+  Future<void> updateEvent() => _finish(
+    message: 'Event saved',
+    problem: "Couldn't save your changes. Check your connection and try again.",
+    () async {
       final String? oldImageUrl = widget.eventData['imageUrl'];
       String? imageUrl = oldImageUrl;
 
@@ -99,74 +91,47 @@ class _EditEventPageState extends State<EditEventPage> {
       if (_newImage != null && oldImageUrl != null) {
         await _deleteImage(oldImageUrl);
       }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Event updated successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update event: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        Navigator.pop(context);
-      }
-    }
-  }
+    },
+  );
 
   Future<void> deleteEvent() async {
     FocusScope.of(context).unfocus();
-
     if (!await confirmDelete(context, 'Delete this event?') || !mounted) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    await _finish(
+      message: 'Event deleted',
+      problem:
+          "Couldn't delete the event. Check your connection and try again.",
+      () async {
+        // Only remove the image once the event is gone.
+        await widget.eventRef.delete();
+        if (widget.eventData['imageUrl'] != null) {
+          await _deleteImage(widget.eventData['imageUrl']);
+        }
+      },
+    );
+  }
+
+  /// Runs [action] and closes the page. If it fails, the page stays open, so
+  /// nothing the user typed is lost.
+  Future<void> _finish(
+    Future<void> Function() action, {
+    required String message,
+    required String problem,
+  }) async {
+    FocusScope.of(context).unfocus();
+    setState(() => _isLoading = true);
 
     try {
-      // Only remove the image once the event is gone.
-      await widget.eventRef.delete();
-      if (widget.eventData['imageUrl'] != null) {
-        await _deleteImage(widget.eventData['imageUrl']);
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Event deleted successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      await action();
+      if (!mounted) return;
+      showMessage(context, message);
+      Navigator.pop(context);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to delete event: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        Navigator.pop(context);
-      }
+      debugPrint('$problem $e');
+      if (!mounted) return;
+      showMessage(context, problem);
+      setState(() => _isLoading = false);
     }
   }
 

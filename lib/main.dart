@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:pulsepages/screens/auth/login_page.dart';
 import 'package:pulsepages/screens/home_page.dart';
+import 'package:pulsepages/theme.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 
@@ -37,6 +38,7 @@ class MyApp extends StatelessWidget {
           onSecondary: Colors.black,
         ),
         visualDensity: VisualDensity.adaptivePlatformDensity,
+        snackBarTheme: messageTheme,
       ),
 
       debugShowCheckedModeBanner: false,

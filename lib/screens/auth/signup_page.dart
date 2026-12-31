@@ -3,6 +3,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:pulsepages/screens/home_page.dart';
@@ -29,13 +30,8 @@ class _SignUpPageState extends State<SignUpPage> {
 
   bool isLoading = false;
 
-  void _showToast(String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Center(child: Text(message)),
-        backgroundColor: isError ? Colors.red : Colors.green,
-      ),
-    );
+  void _showToast(String message) {
+    if (mounted) showMessage(context, message);
   }
 
   Future<void> _signUpWithEmailPassword() async {
@@ -43,12 +39,12 @@ class _SignUpPageState extends State<SignUpPage> {
         emailController.text.trim().isEmpty ||
         passwordController.text.trim().isEmpty ||
         confirmPasswordController.text.trim().isEmpty) {
-      _showToast("Please fill all fields", isError: true);
+      _showToast("Please fill all fields");
       return;
     }
 
     if (passwordController.text != confirmPasswordController.text) {
-      _showToast("Passwords do not match", isError: true);
+      _showToast("Passwords do not match");
       return;
     }
 
@@ -79,9 +75,9 @@ class _SignUpPageState extends State<SignUpPage> {
         );
       }
     } on FirebaseAuthException catch (e) {
-      _showToast(_getFriendlyErrorMessage(e.code), isError: true);
+      _showToast(_getFriendlyErrorMessage(e.code));
     } catch (e) {
-      _showToast("Something went wrong. Try again!", isError: true);
+      _showToast("Something went wrong. Try again!");
     }
 
     setState(() => isLoading = false);
@@ -107,8 +103,7 @@ class _SignUpPageState extends State<SignUpPage> {
     try {
       final GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
 
-      final GoogleSignInAuthentication googleAuth =
-          googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
       final AuthCredential credential = GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
       );
@@ -138,7 +133,7 @@ class _SignUpPageState extends State<SignUpPage> {
         );
       }
     } catch (e) {
-      _showToast("Google sign-in failed: ${e.toString()}", isError: true);
+      _showToast("Google sign-in failed: ${e.toString()}");
     }
 
     setState(() => isLoading = false);

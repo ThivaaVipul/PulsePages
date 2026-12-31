@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pulsepages/components/day_trail.dart';
 import 'package:pulsepages/models/day_event.dart';
 import 'package:pulsepages/screens/today_view.dart';
+import 'package:pulsepages/theme.dart';
 
 DayEvent event(
   int hour,
@@ -43,6 +44,7 @@ void main() {
     bool hasError = false,
   }) => tester.pumpWidget(
     MaterialApp(
+      theme: nightTheme,
       home: Scaffold(
         body: TodayView(
           day: DateTime(2026, 12, 30),

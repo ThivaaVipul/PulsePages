@@ -2,6 +2,7 @@
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pulsepages/screens/auth/signup_page.dart';
@@ -24,21 +25,14 @@ class _LoginPageState extends State<LoginPage> {
 
   bool isLoading = false;
 
-  void _showToast(String message, {bool isError = false}) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Center(child: Text(message)),
-          backgroundColor: isError ? Colors.red : Colors.green,
-        ),
-      );
-    }
+  void _showToast(String message) {
+    if (mounted) showMessage(context, message);
   }
 
   Future<void> _signInWithEmailPassword() async {
     if (emailController.text.trim().isEmpty ||
         passwordController.text.trim().isEmpty) {
-      _showToast("Please fill all fields", isError: true);
+      _showToast("Please fill all fields");
       return;
     }
 
@@ -61,9 +55,9 @@ class _LoginPageState extends State<LoginPage> {
         }
       }
     } on FirebaseAuthException catch (e) {
-      _showToast(_getFriendlyErrorMessage(e.code), isError: true);
+      _showToast(_getFriendlyErrorMessage(e.code));
     } catch (e) {
-      _showToast("Something went wrong. Try again!", isError: true);
+      _showToast("Something went wrong. Try again!");
     }
 
     setState(() => isLoading = false);
@@ -75,8 +69,7 @@ class _LoginPageState extends State<LoginPage> {
     try {
       final GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
 
-      final GoogleSignInAuthentication googleAuth =
-          googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
 
       final AuthCredential credential = GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
@@ -96,7 +89,7 @@ class _LoginPageState extends State<LoginPage> {
         }
       }
     } catch (e) {
-      _showToast("Google sign-in failed. Try again!", isError: true);
+      _showToast("Google sign-in failed. Try again!");
     }
     if (mounted) {
       setState(() => isLoading = false);

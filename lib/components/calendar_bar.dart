@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:pulsepages/components/star.dart';
+import 'package:pulsepages/theme.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
 
-/// The row of days above the journal, newest first.
+/// The row of days above the journal, with the newest on the right.
 class CalendarBar extends StatefulWidget {
   final DateTime selectedDate;
   final DateTime lastDay;
@@ -44,9 +46,13 @@ class _CalendarBarState extends State<CalendarBar> {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      // Opens at the newest day, at the right.
+      reverse: true,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
-          for (final date in calendarDays(widget.lastDay)) _buildDay(date),
+          for (final date in calendarDays(widget.lastDay).reversed)
+            _buildDay(date),
         ],
       ),
     );
@@ -55,32 +61,41 @@ class _CalendarBarState extends State<CalendarBar> {
   Widget _buildDay(DateTime date) {
     final isSelected = DateUtils.isSameDay(date, widget.selectedDate);
 
-    return GestureDetector(
+    return Semantics(
       key: isSelected ? _selectedKey : null,
+      button: true,
+      selected: isSelected,
+      label: DateFormat('EEEE, d MMMM').format(date),
+      excludeSemantics: true,
       onTap: () => widget.onSelected(date),
-      child: Container(
-        margin: EdgeInsets.symmetric(horizontal: 8),
-        padding: EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color:
-              isSelected ? Theme.of(context).primaryColor : Colors.grey[200],
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              DateFormat('dd').format(date),
-              style: TextStyle(
-                color: isSelected ? Colors.white : Colors.black,
-                fontWeight: FontWeight.bold,
+      child: InkWell(
+        onTap: () => widget.onSelected(date),
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 50),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Column(
+            children: [
+              Text(
+                DateFormat('EEE').format(date),
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
-            ),
-            Text(
-              DateFormat('EEE').format(date),
-              style: TextStyle(color: isSelected ? Colors.white : Colors.grey),
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                '${date.day}',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? AppColors.cream : AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: 4),
+              if (isSelected)
+                const StarMark(size: 14)
+              else
+                const SizedBox(height: 14),
+            ],
+          ),
         ),
       ),
     );

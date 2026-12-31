@@ -2,6 +2,7 @@
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
@@ -27,28 +28,26 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     try {
       await _auth.sendPasswordResetEmail(email: emailController.text.trim());
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Password reset link sent to your email."),
-          backgroundColor: Colors.green,
-        ),
-      );
+      if (!mounted) return;
+      showMessage(context, 'We sent you an email to reset your password.');
 
       emailController.clear();
 
       // Navigate back to the login page
       Navigator.pop(context);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Error: ${e.toString()}"),
-          backgroundColor: Colors.red,
-        ),
+      debugPrint('Sending the reset email failed: $e');
+      if (!mounted) return;
+      showMessage(
+        context,
+        "Couldn't send the email. Check the address and your connection.",
       );
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:pulsepages/components/pick_photo.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/services/place_service.dart';
 import 'package:pulsepages/theme.dart';
 
@@ -79,14 +80,11 @@ class _EventComposerState extends State<EventComposer> {
     } catch (e) {
       debugPrint('Finding the place failed: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e is PlaceException
-                  ? e.message
-                  : "Couldn't find your place. Try again.",
-            ),
-          ),
+        showMessage(
+          context,
+          e is PlaceException
+              ? e.message
+              : "Couldn't find your place. Try again.",
         );
       }
     } finally {

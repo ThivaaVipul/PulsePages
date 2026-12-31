@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:pulsepages/components/show_message.dart';
 
 /// Lets the user take a photo or choose one. Returns null if they don't.
 Future<File?> pickPhoto(BuildContext context) async {
@@ -39,9 +40,7 @@ Future<File?> pickPhoto(BuildContext context) async {
     final permission = await Permission.camera.request();
     if (!permission.isGranted) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Allow camera access to take a photo.')),
-        );
+        showMessage(context, 'Allow camera access to take a photo.');
       }
       return null;
     }

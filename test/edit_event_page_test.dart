@@ -10,10 +10,14 @@ import 'package:pulsepages/screens/edit_event_page.dart';
 class FakeEvent extends Fake
     implements DocumentReference<Map<String, dynamic>> {
   Map<Object, Object?>? updated;
+  bool works = true;
   bool deleted = false;
 
   @override
-  Future<void> update(Map<Object, Object?> data) async => updated = data;
+  Future<void> update(Map<Object, Object?> data) async {
+    if (!works) throw Exception('permission-denied');
+    updated = data;
+  }
 
   @override
   Future<void> delete() async => deleted = true;
@@ -58,8 +62,22 @@ void main() {
     expect(event.updated?['description'], 'Last train');
     // Left alone, in case the AI wrote one in the meantime.
     expect(event.updated, isNot(contains('caption')));
-    expect(find.text('Event updated successfully!'), findsOneWidget);
+    expect(find.text('Event saved'), findsOneWidget);
     expect(find.byType(EditEventPage), findsNothing);
+  });
+
+  testWidgets('stays open when saving fails', (tester) async {
+    final event = await open(tester);
+    event.works = false;
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Event Description'),
+      'Last train',
+    );
+    await tap(tester, find.text('Save'));
+
+    expect(find.textContaining("Couldn't save your changes"), findsOneWidget);
+    expect(find.textContaining('permission-denied'), findsNothing);
+    expect(find.text('Last train'), findsOneWidget);
   });
 
   testWidgets('asks before deleting', (tester) async {

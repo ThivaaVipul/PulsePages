@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:pulsepages/components/star.dart';
 import 'package:pulsepages/theme.dart';
 
 /// Places the events of a day along a shooting star, like the ones in the logo.
@@ -147,7 +148,7 @@ class RenderDayTrail extends RenderBox
 
     if (_isEmpty) {
       _paintDashes(canvas, newest, tailEnd, AppColors.muted, (_) => (1, 14, 3));
-      final star = _starPath(newest, 1.3);
+      final star = starPath(newest, 1.3);
       canvas.drawPath(star, Paint()..color = AppColors.charcoal);
       canvas.drawPath(
         star,
@@ -184,7 +185,7 @@ class RenderDayTrail extends RenderBox
 
     for (var i = 0; i < _stars.length; i++) {
       final isNewest = i == _stars.length - 1;
-      final star = _starPath(
+      final star = starPath(
         _stars[i],
         isNewest ? 1.3 : 0.62 + 0.2 * i / _stars.length,
       );
@@ -230,23 +231,6 @@ class RenderDayTrail extends RenderBox
       );
       position = dashEnd + gap;
     }
-  }
-
-  static Path _starPath(Offset center, double scale) {
-    const points = [
-      Offset(0, -15),
-      Offset(4.4, -5),
-      Offset(15, -4.2),
-      Offset(7, 3),
-      Offset(9.4, 13.4),
-      Offset(0, 7.8),
-      Offset(-9.4, 13.4),
-      Offset(-7, 3),
-      Offset(-15, -4.2),
-      Offset(-4.4, -5),
-    ];
-    return Path()
-      ..addPolygon([for (final p in points) center + p * scale], true);
   }
 
   @override
