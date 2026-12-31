@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:pulsepages/components/comic_picture.dart';
 import 'package:pulsepages/components/landing.dart';
 import 'package:pulsepages/components/print_card.dart';
@@ -64,11 +63,6 @@ class EventPrint extends StatelessWidget {
     required this.onRetry,
   });
 
-  /// Like "7:40 am". The font has no narrow space, which DateFormat uses.
-  String get _time => DateFormat(
-    'h:mm a',
-  ).format(event.time).toLowerCase().replaceAll('\u202f', ' ');
-
   @override
   Widget build(BuildContext context) {
     final isLeft = index.isEven;
@@ -118,7 +112,7 @@ class EventPrint extends StatelessWidget {
             top: isLarge ? 16 : -6,
             left: isLarge || isLeft ? -8 : null,
             right: isLarge || isLeft ? null : -8,
-            child: IgnorePointer(child: ComicTag(_time)),
+            child: IgnorePointer(child: ComicTag(eventTime(event.time))),
           ),
           _buildSound(isLeft: isLeft),
           if (isLarge && place.isNotEmpty)

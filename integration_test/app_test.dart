@@ -17,6 +17,7 @@ import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/main.dart' as app;
 import 'package:pulsepages/screens/auth/login_page.dart';
 import 'package:pulsepages/screens/edit_event_page.dart';
+import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import 'fakes.dart';
 
@@ -25,6 +26,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeServices services;
+  final share = FakeShare();
 
   setUpAll(() async {
     services = await FakeServices.start();
@@ -32,6 +34,7 @@ void main() {
     ImagePickerPlatform.instance = FakeImagePicker(services.photo);
     PermissionHandlerPlatform.instance = FakePermissions();
     GeolocatorPlatform.instance = FakeLocation();
+    SharePlatform.instance = share;
 
     // 10.0.2.2 is the computer the Android emulator runs on.
     await Firebase.initializeApp();
@@ -197,10 +200,23 @@ void main() {
     expect((await walk())['caption'], 'A slow walk home.');
 
     step('write a journal');
+    final yesterday = DateFormat(
+      'yyyy-MM-dd',
+    ).format(DateTime.now().subtract(const Duration(days: 1)));
+    await FirebaseFirestore.instance
+        .doc('journals/${user.uid}/$yesterday/journal')
+        .set({'content': journalReply('Yesterday')});
     services.aiReply = journalReply('A day by the sea');
     await tap(tester, find.text('Write journal'));
-    await waitFor(tester, find.text('Write again'));
+    await waitFor(tester, moreButton);
     expect((await journal.get())['content'], contains('A day by the sea'));
+
+    step('mark the days with a journal');
+    await waitUntil(
+      tester,
+      () async => markedDays.evaluate().length == 2,
+      what: 'two marks in the calendar',
+    );
 
     final written = services.aiRequests.last['events'] as List;
     expect(written, hasLength(2));
@@ -209,6 +225,7 @@ void main() {
 
     step('ask before replacing the journal');
     final requestsBefore = services.aiRequests.length;
+    await tap(tester, moreButton);
     await tap(tester, find.text('Write again'));
     await tap(tester, find.text('Cancel'));
     expect(services.aiRequests, hasLength(requestsBefore));
@@ -234,8 +251,24 @@ void main() {
           ((await journal.get())['content'] as String).contains('long walk'),
     );
 
+    step('save the day as a comic in the gallery');
+    await waitFor(tester, moreButton);
+    await tap(tester, find.text('Share'));
+    await tap(tester, find.text('Save to gallery'));
+    await waitFor(tester, find.text('Saved to your gallery'));
+
+    step('share the comic');
+    await tap(tester, find.text('Share'));
+    await waitUntil(tester, () async => share.shared.isNotEmpty);
+    final comic = share.shared.single;
+    expect(comic.fileNameOverrides, ['pulse-pages-$today-1.png']);
+    final picture = await decodeImageFromList(
+      await comic.files!.single.readAsBytes(),
+    );
+    expect((picture.width, picture.height), (1080, 1440));
+    await tap(tester, find.byType(BackButton));
+
     step('save an edited journal');
-    await waitFor(tester, find.text('Write again'));
     await tap(tester, find.text('Edit'));
     await tap(tester, find.text('Save'));
     await waitFor(tester, find.text('Journal saved'));
@@ -245,23 +278,27 @@ void main() {
     final requests = services.aiRequests.length;
     await tap(tester, find.text('Today'));
     await tap(tester, find.text('Write journal'));
-    await waitFor(tester, find.text('Write again'));
+    await waitFor(tester, moreButton);
     expect(services.aiRequests, hasLength(requests));
     expect((await journal.get()).data(), contains('updatedAt'));
 
     step('ask before deleting the journal');
+    await tap(tester, moreButton);
     await tap(tester, find.text('Delete'));
     await tap(tester, find.text('Cancel'));
     expect((await journal.get()).exists, isTrue);
+    await tap(tester, moreButton);
     await tap(tester, find.text('Delete'));
     await tap(tester, inDialog('Delete'));
     await waitFor(tester, find.text('Journal deleted'));
     expect((await journal.get()).exists, isFalse);
+    await waitUntil(
+      tester,
+      () async => markedDays.evaluate().length == 1,
+      what: 'only the mark of yesterday',
+    );
 
     step('change an event after its day is over');
-    final yesterday = DateFormat(
-      'yyyy-MM-dd',
-    ).format(DateTime.now().subtract(const Duration(days: 1)));
     final lateEvent = FirebaseFirestore.instance
         .collection('events')
         .doc(user.uid)
@@ -360,7 +397,18 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// Opens the menu of a journal.
+final moreButton = find.byTooltip('More');
+
+/// The days in the calendar that have a journal.
+final markedDays = find.byWidgetPredicate(
+  (widget) =>
+      widget is Semantics &&
+      (widget.properties.label?.endsWith('has a journal') ?? false),
+);
+
 Future<void> writeAgain(WidgetTester tester) async {
+  await tap(tester, moreButton);
   await tap(tester, find.text('Write again'));
   await tap(tester, inDialog('Write again'));
 }

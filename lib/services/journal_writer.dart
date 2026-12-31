@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pulsepages/services/backend_service.dart';
 import 'package:pulsepages/services/day_store.dart';
+import 'package:pulsepages/services/journal_days.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
 
 /// Asks the AI to write the journal of a day and saves it.
@@ -43,6 +44,7 @@ class JournalWriter {
         'content': jsonEncode(content),
         'createdAt': Timestamp.now(),
       });
+      JournalDays.set(day, hasJournal: true);
       return null;
     } on BackendException catch (e) {
       return '${e.message}.';

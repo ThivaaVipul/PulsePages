@@ -108,6 +108,14 @@ final appTheme = ThemeData(
   ),
   popupMenuTheme: const PopupMenuThemeData(
     color: AppColors.paper,
+    labelTextStyle: WidgetStatePropertyAll(
+      TextStyle(
+        fontFamily: 'Comic Neue',
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: AppColors.ink,
+      ),
+    ),
     shape: RoundedRectangleBorder(side: inkSide),
   ),
 );

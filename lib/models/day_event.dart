@@ -1,4 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
+
+/// Like "7:40 am". The font has no narrow space, which DateFormat uses.
+String eventTime(DateTime time) =>
+    DateFormat('h:mm a').format(time).toLowerCase().replaceAll('\u202f', ' ');
 
 /// One thing that happened, as shown on the Today screen.
 class DayEvent {
