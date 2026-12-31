@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:pulsepages/components/landing.dart';
 import 'package:pulsepages/theme.dart';
 
 /// A piece of white paper on the table, like an instant photo.
@@ -44,11 +45,13 @@ class PrintCard extends StatelessWidget {
           if (hasTape)
             Positioned(
               top: -12,
-              child: Transform.rotate(
-                angle: -tilt * 1.6 * pi / 180,
-                child: const ColoredBox(
-                  color: Color(0xE0FFD84D),
-                  child: SizedBox(width: 74, height: 22),
+              child: Stuck(
+                child: Transform.rotate(
+                  angle: -tilt * 1.6 * pi / 180,
+                  child: const ColoredBox(
+                    color: Color(0xE0FFD84D),
+                    child: SizedBox(width: 74, height: 22),
+                  ),
                 ),
               ),
             ),

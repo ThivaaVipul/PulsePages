@@ -6,6 +6,7 @@ import 'package:pulsepages/components/comic_button.dart';
 import 'package:pulsepages/components/desk_note.dart';
 import 'package:pulsepages/components/event_composer.dart';
 import 'package:pulsepages/components/event_print.dart';
+import 'package:pulsepages/components/landing.dart';
 import 'package:pulsepages/components/opening_scene.dart';
 import 'package:pulsepages/components/screen_header.dart';
 import 'package:pulsepages/models/day_event.dart';
@@ -49,7 +50,12 @@ class TodayView extends StatelessWidget {
           // There's nothing to write about on an empty day.
           action:
               events != null && events.isNotEmpty
-                  ? ComicButton.main('Write journal', onPressed: onWriteJournal)
+                  ? Landing(
+                    child: ComicButton.main(
+                      'Write journal',
+                      onPressed: onWriteJournal,
+                    ),
+                  )
                   : null,
         ),
         Expanded(child: _buildDay(events)),
@@ -69,7 +75,7 @@ class TodayView extends StatelessWidget {
       );
     }
     if (events == null) {
-      return const OpeningScene(text: 'Opening your day…');
+      return const SlowLoading(child: OpeningScene(text: 'Opening your day…'));
     }
     if (events.isEmpty) {
       return const DeskNote(
@@ -80,10 +86,9 @@ class TodayView extends StatelessWidget {
       );
     }
     return _DayPile(
-      children: [
+      prints: [
         for (final (index, event) in events.indexed)
           EventPrint(
-            key: ValueKey(event.id),
             event: event,
             index: index,
             isLarge: index == events.length - 1,
@@ -97,13 +102,42 @@ class TodayView extends StatelessWidget {
 }
 
 /// The prints of the day in two columns, with the newest one below them.
-class _DayPile extends StatelessWidget {
-  final List<Widget> children;
+class _DayPile extends StatefulWidget {
+  final List<EventPrint> prints;
 
-  const _DayPile({required this.children});
+  const _DayPile({required this.prints});
+
+  @override
+  State<_DayPile> createState() => _DayPileState();
+}
+
+class _DayPileState extends State<_DayPile> {
+  /// The ids of the events that are already on the table. They don't land again
+  /// when they get another place.
+  final _landed = <String>{};
+
+  List<Widget> _landPrints() {
+    final prints = widget.prints;
+    final isFirstTime = _landed.isEmpty;
+    // More don't fit on the screen, so the others don't take extra time.
+    final firstVisible = max(0, prints.length - 6);
+    return [
+      for (final (index, print) in prints.indexed)
+        Landing(
+          key: ValueKey(print.event.id),
+          isNew: _landed.add(print.event.id),
+          delay: Duration(
+            milliseconds:
+                isFirstTime ? 140 + max(0, index - firstVisible) * 70 : 0,
+          ),
+          child: print,
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
+    final children = _landPrints();
     final earlier = children.sublist(0, children.length - 1);
     // Two columns are too narrow for very large text.
     final isNarrow = MediaQuery.textScalerOf(context).scale(16) > 24;

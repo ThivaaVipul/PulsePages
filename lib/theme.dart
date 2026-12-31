@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pulsepages/components/landing.dart';
 
 class AppColors {
   /// The outlines and the text.
@@ -31,6 +32,9 @@ const inkSide = BorderSide(color: AppColors.ink, width: 2.5);
 
 final appTheme = ThemeData(
   fontFamily: 'Comic Neue',
+  pageTransitionsTheme: const PageTransitionsTheme(
+    builders: {TargetPlatform.android: PaperPageTransition()},
+  ),
   // The regular font is too thin for small text.
   textTheme: const TextTheme(
     bodyLarge: TextStyle(fontWeight: FontWeight.w700),

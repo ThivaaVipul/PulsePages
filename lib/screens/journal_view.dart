@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pulsepages/components/calendar_bar.dart';
@@ -5,6 +7,7 @@ import 'package:pulsepages/components/comic_button.dart';
 import 'package:pulsepages/components/desk_note.dart';
 import 'package:pulsepages/components/event_print.dart';
 import 'package:pulsepages/components/journal_text.dart';
+import 'package:pulsepages/components/landing.dart';
 import 'package:pulsepages/components/notebook.dart';
 import 'package:pulsepages/components/print_card.dart';
 import 'package:pulsepages/components/screen_header.dart';
@@ -88,12 +91,16 @@ class JournalView extends StatelessWidget {
                   ? _buildWithoutJournal()
                   : Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: _JournalPage(
+                    child: Landing(
                       // Starts at the top again when another day is opened.
                       key: ValueKey(day),
-                      content: content,
-                      events: journal!.events,
-                      footer: _buildActions(),
+                      lift: 0.12,
+                      delay: const Duration(milliseconds: 120),
+                      child: _JournalPage(
+                        content: content,
+                        events: journal!.events,
+                        footer: _buildActions(),
+                      ),
                     ),
                   ),
         ),
@@ -128,7 +135,11 @@ class JournalView extends StatelessWidget {
     if (isWriting) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        child: WritingScene(events: journal?.events ?? const []),
+        child: Landing(
+          lift: 0.12,
+          delay: const Duration(milliseconds: 120),
+          child: WritingScene(events: journal?.events ?? const []),
+        ),
       );
     }
     if (hasError) {
@@ -141,8 +152,8 @@ class JournalView extends StatelessWidget {
       );
     }
     if (journal == null) {
-      return const Center(
-        child: CircularProgressIndicator(color: Colors.white),
+      return const SlowLoading(
+        child: Center(child: CircularProgressIndicator(color: Colors.white)),
       );
     }
     if (journal.events.isNotEmpty) {
@@ -174,7 +185,6 @@ class _JournalPage extends StatefulWidget {
   final Widget footer;
 
   const _JournalPage({
-    super.key,
     required this.content,
     required this.events,
     required this.footer,
@@ -256,31 +266,35 @@ class _JournalPageState extends State<_JournalPage> {
 
     return SizedBox(
       width: width,
-      child: PrintCard(
-        tilt: index.isEven ? 5 : -4,
-        hasTape: true,
-        padding: const EdgeInsets.all(6),
-        child: Semantics(
-          image: true,
-          button: url != null,
-          label: event.description,
-          child: GestureDetector(
-            onTap:
-                url == null
-                    ? null
-                    : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder:
-                            (context) => PhotoPage(
-                              urls: photos,
-                              first: photos.indexOf(url),
-                            ),
+      child: Landing(
+        // After the page.
+        delay: Duration(milliseconds: 370 + min(index, 5) * 90),
+        child: PrintCard(
+          tilt: index.isEven ? 5 : -4,
+          hasTape: true,
+          padding: const EdgeInsets.all(6),
+          child: Semantics(
+            image: true,
+            button: url != null,
+            label: event.description,
+            child: GestureDetector(
+              onTap:
+                  url == null
+                      ? null
+                      : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder:
+                              (context) => PhotoPage(
+                                urls: photos,
+                                first: photos.indexOf(url),
+                              ),
+                        ),
                       ),
-                    ),
-            child: AspectRatio(
-              aspectRatio: 1.05,
-              child: EventPicture(event: event, index: index),
+              child: AspectRatio(
+                aspectRatio: 1.05,
+                child: EventPicture(event: event, index: index),
+              ),
             ),
           ),
         ),

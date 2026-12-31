@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pulsepages/components/comic_picture.dart';
+import 'package:pulsepages/components/landing.dart';
 import 'package:pulsepages/components/print_card.dart';
 import 'package:pulsepages/components/stamp.dart';
 import 'package:pulsepages/components/sticker_text.dart';
@@ -124,7 +125,7 @@ class EventPrint extends StatelessWidget {
             Positioned(
               right: -14,
               bottom: -14,
-              child: IgnorePointer(child: Stamp(place)),
+              child: IgnorePointer(child: Stuck(child: Stamp(place))),
             ),
         ],
       ),
@@ -195,35 +196,40 @@ class EventPrint extends StatelessWidget {
                         maxWidth: card.maxWidth * (isLarge ? 0.66 : 0.74),
                       ),
                       // The word pops up when the AI has found it.
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 450),
-                        switchInCurve: Curves.elasticOut,
-                        switchOutCurve: const Threshold(0.99),
-                        transitionBuilder:
-                            (child, animation) =>
-                                ScaleTransition(scale: animation, child: child),
-                        child:
-                            text == null
-                                ? const SizedBox.shrink()
-                                : Transform.rotate(
-                                  key: ValueKey(text),
-                                  angle:
-                                      (isLarge || isLeft ? 9 : -9) * pi / 180,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Semantics(
-                                      label: sound == null ? 'Thinking' : null,
-                                      child: StickerText(
-                                        text,
-                                        size: isLarge ? 52 : 34,
-                                        color:
-                                            index % 5 == 1
-                                                ? AppColors.yellow
-                                                : Colors.white,
+                      child: Stuck(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 450),
+                          switchInCurve: Curves.elasticOut,
+                          switchOutCurve: const Threshold(0.99),
+                          transitionBuilder:
+                              (child, animation) => ScaleTransition(
+                                scale: animation,
+                                child: child,
+                              ),
+                          child:
+                              text == null
+                                  ? const SizedBox.shrink()
+                                  : Transform.rotate(
+                                    key: ValueKey(text),
+                                    angle:
+                                        (isLarge || isLeft ? 9 : -9) * pi / 180,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Semantics(
+                                        label:
+                                            sound == null ? 'Thinking' : null,
+                                        child: StickerText(
+                                          text,
+                                          size: isLarge ? 52 : 34,
+                                          color:
+                                              index % 5 == 1
+                                                  ? AppColors.yellow
+                                                  : Colors.white,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
+                        ),
                       ),
                     ),
                   ),
