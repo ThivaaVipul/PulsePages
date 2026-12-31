@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pulsepages/models/day_event.dart';
@@ -53,7 +55,13 @@ class CaptionWriter {
           data['caption'] == null ||
           (answer != null && data['isOwnCaption'] != true);
       if (isOpen) {
-        await event.update(caption);
+        // It's on the screen right away. Waiting for the server would keep the
+        // dots there, and hide the question.
+        unawaited(
+          event.update(caption).catchError((Object e) {
+            debugPrint('Saving the caption failed: $e');
+          }),
+        );
       }
     } catch (e) {
       // The caption stays empty, and the event shows "Try again".
