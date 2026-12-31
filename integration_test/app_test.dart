@@ -123,6 +123,8 @@ void main() {
       'description': 'Lunch at the beach',
       'placeName': 'Beach Road, Galle',
       'imageUrl': event['imageUrl'],
+      'usedPictures': [],
+      'usedSounds': [],
     });
 
     step('replace the photo');
@@ -180,6 +182,9 @@ void main() {
     expect(saved['placeAddress'], isNull);
     expect(services.aiRequests.last['description'], 'Evening walk');
     expect(services.aiRequests.last['placeName'], isNull);
+    // The first event has a photo, so only its sound is taken.
+    expect(services.aiRequests.last['usedPictures'], isEmpty);
+    expect(services.aiRequests.last['usedSounds'], ['Crunch']);
     expect(services.placeLookups, 1);
 
     step('try the caption again');
@@ -194,7 +199,10 @@ void main() {
     await waitFor(tester, find.text('Write again'));
     expect((await journal.get())['content'], contains('A day by the sea'));
 
-    expect(services.aiRequests.last['events'], hasLength(2));
+    final written = services.aiRequests.last['events'] as List;
+    expect(written, hasLength(2));
+    // The AI's own captions aren't facts.
+    expect('$written', isNot(contains('Fresh crab')));
 
     step('ask before replacing the journal');
     final requestsBefore = services.aiRequests.length;
