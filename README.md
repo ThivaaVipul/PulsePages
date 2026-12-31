@@ -17,32 +17,13 @@ page. It looks like a comic taped into a scrapbook.
 - **Look back.** The calendar opens the journal of any day in the last twelve months.
 
 <p align="center">
-  <img src="docs/today.png" width="150" alt="Today: the moments of the day as comic panels">
-  <img src="docs/journal.png" width="150" alt="The finished journal in a notebook">
-  <img src="docs/edit.png" width="150" alt="Changing an event">
-  <img src="docs/login.png" width="150" alt="The login page">
-</p>
-
-<p align="center"><sub>All pictures show sample data.</sub></p>
-
-## Animations
-
-Everything in the app behaves like paper on a table.
-
-1. **Switching tabs:** the old page is pushed off the table, and the new cards land one by one.
-2. **A new moment:** its card drops down, and the sound word pops up when the AI has found it.
-3. **Editing:** the page slides in like a sheet of paper, and back out.
-4. **Logging in:** comic cards are thrown on a pile.
-
-<p align="center">
+  <img src="docs/new.gif" width="150" alt="A new card lands on the Today screen, and its sound word pops up">
   <img src="docs/tabs.gif" width="150" alt="Switching between Journal and Today">
-  <img src="docs/new.gif" width="150" alt="A new card lands on the Today screen">
-  <img src="docs/edit.gif" width="150" alt="The edit page slides in and out">
-  <img src="docs/login.gif" width="150" alt="Comic cards fall on a pile">
+  <img src="docs/edit.gif" width="150" alt="The page for changing an event slides in and out">
+  <img src="docs/login.gif" width="150" alt="Comic cards fall on a pile while logging in">
 </p>
 
-They're made with Flutter's own animation tools, and stay still when animations are turned
-off on the phone.
+<p align="center"><sub>The clips show sample data.</sub></p>
 
 ## How it works
 
