@@ -5,7 +5,7 @@ the day, like "Bus was late again", and in the evening AI turns them into a jour
 page. It looks like a comic taped into a scrapbook.
 
 <p align="center">
-  <img src="docs/demo.gif" width="300" alt="Cards land on the table, a pencil writes the journal, and the pictures are taped in">
+  <img src="docs/demo.gif" width="300" alt="A pencil writes the journal, the pictures are taped in, and the cards land on the table">
 </p>
 
 ## What it does
@@ -18,12 +18,31 @@ page. It looks like a comic taped into a scrapbook.
 
 <p align="center">
   <img src="docs/today.png" width="150" alt="Today: the moments of the day as comic panels">
-  <img src="docs/writing.png" width="150" alt="A pencil scribbles while the AI writes the journal">
   <img src="docs/journal.png" width="150" alt="The finished journal in a notebook">
+  <img src="docs/edit.png" width="150" alt="Changing an event">
   <img src="docs/login.png" width="150" alt="The login page">
 </p>
 
-<p align="center"><sub>The pictures show sample data.</sub></p>
+<p align="center"><sub>All pictures show sample data.</sub></p>
+
+## Animations
+
+Everything in the app behaves like paper on a table.
+
+1. **Switching tabs:** the old page is pushed off the table, and the new cards land one by one.
+2. **A new moment:** its card drops down, and the sound word pops up when the AI has found it.
+3. **Editing:** the page slides in like a sheet of paper, and back out.
+4. **Logging in:** comic cards are thrown on a pile.
+
+<p align="center">
+  <img src="docs/tabs.gif" width="150" alt="Switching between Journal and Today">
+  <img src="docs/new.gif" width="150" alt="A new card lands on the Today screen">
+  <img src="docs/edit.gif" width="150" alt="The edit page slides in and out">
+  <img src="docs/login.gif" width="150" alt="Comic cards fall on a pile">
+</p>
+
+They're made with Flutter's own animation tools, and stay still when animations are turned
+off on the phone.
 
 ## How it works
 
@@ -45,26 +64,13 @@ flowchart LR
 | Photos | Cloudinary |
 | Place names | OpenStreetMap |
 
-## Problems I ran into
-
-**The AI made things up.** For "Building the app" it wrote a caption about fixing a
-button, and the journal then told that as a fact. Now the journal only gets what the
-user wrote and what's in the photos, never the AI's own captions.
-
-**Then it was too careful.** It only repeated the user's words, and called a printer a
-"creature" because the user had joked about it. Now it has to say what's in the photo
-before it writes the caption. The backend checks for captions that only repeat the user,
-asks once more, and leaves the caption out if that doesn't help.
-
-**The keys were inside the app.** Anyone could have taken them out of the APK. They're on
-the backend now, which checks the Firebase login, limits the number of requests, and only
-lets people upload and delete their own photos.
-
-**AI can be slow or busy.** Events are saved right away and get their caption later. If a
-model doesn't answer in 12 seconds, another one takes over.
-
-**Loading screens flashed.** Opening a tab showed one for a split second, even when the
-data was already on the phone. Now they only show when loading is really slow.
+- **The keys stay on the backend.** It checks the login of every request, limits how many
+  someone can send, and only lets people upload and delete their own photos.
+- **Your diary is yours.** The Firestore rules only let you read your own events and journals.
+- **The journal sticks to the facts.** It's written from what you typed and what's in your
+  photos, not from the AI's own captions.
+- **No waiting for AI.** An event is saved right away and gets its caption later. If one AI
+  model is too slow, another one takes over.
 
 ## Tests
 
