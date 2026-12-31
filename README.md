@@ -17,10 +17,10 @@ page. It looks like a comic taped into a scrapbook.
 - **Look back.** The calendar opens the journal of any day in the last twelve months.
 
 <p align="center">
-  <img src="docs/today.png" width="165" alt="Today: the moments of the day as comic panels">
-  <img src="docs/writing.png" width="165" alt="A pencil scribbles while the AI writes the journal">
-  <img src="docs/journal.png" width="165" alt="The finished journal in a notebook">
-  <img src="docs/login.png" width="165" alt="The login page">
+  <img src="docs/today.png" width="150" alt="Today: the moments of the day as comic panels">
+  <img src="docs/writing.png" width="150" alt="A pencil scribbles while the AI writes the journal">
+  <img src="docs/journal.png" width="150" alt="The finished journal in a notebook">
+  <img src="docs/login.png" width="150" alt="The login page">
 </p>
 
 <p align="center"><sub>The pictures show sample data.</sub></p>
