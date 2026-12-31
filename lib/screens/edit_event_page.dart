@@ -92,6 +92,8 @@ class _EditEventPageState extends State<EditEventPage> {
         'placeName': _placeNameController.text,
         'placeAddress': _placeAddressController.text,
         'imageUrl': imageUrl,
+        // It said what the old photo shows.
+        if (_newImage != null) 'photo': null,
       });
 
       // Only remove the old image once the event points to the new one.

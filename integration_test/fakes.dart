@@ -138,6 +138,7 @@ class FakeServices extends HttpOverrides {
         _json(response, {'error': 'The AI is not available right now'});
       case '/caption':
         _json(response, {
+          'photo': body['imageUrl'] == null ? null : 'a plate of crab',
           'caption': aiReply,
           'sound': 'Crunch',
           'picture': 'seafood',

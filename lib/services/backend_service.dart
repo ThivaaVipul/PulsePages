@@ -32,7 +32,8 @@ class BackendService {
     await _post('/images/delete', {'imageUrl': imageUrl});
   }
 
-  /// Returns the caption, sound and picture of an event.
+  /// Returns the caption, sound and picture of an event, and what its photo
+  /// shows.
   static Future<Map<String, dynamic>> generateCaption({
     required String description,
     String? placeName,
@@ -48,6 +49,7 @@ class BackendService {
       'usedSounds': usedSounds,
     });
     return {
+      'photo': reply['photo'],
       'caption': reply['caption'],
       'sound': reply['sound'],
       'picture': reply['picture'],
@@ -65,6 +67,7 @@ class BackendService {
             'description': event['description'],
             // What the AI wrote itself isn't something that happened.
             if (event['isOwnCaption'] == true) 'note': event['caption'],
+            'photo': event['photo'],
             'placeName': event['placeName'],
             if (event['timestamp'] case final Timestamp timestamp)
               'time': DateFormat('HH:mm').format(timestamp.toDate()),
