@@ -34,11 +34,13 @@ void main() {
           isWriting: isWriting,
           onSelectDay: (day) => taps.add('day ${day.day}'),
           onSelectMonth: (month) => taps.add('month $month'),
+          hasJournal: (_) => false,
           onReload: () => taps.add('reload'),
           onWrite: () => taps.add('write'),
           onWriteAgain: () => taps.add('write again'),
           onEdit: () => taps.add('edit'),
           onDelete: () => taps.add('delete'),
+          onShare: () => taps.add('share'),
         ),
       ),
     ),
@@ -53,10 +55,22 @@ void main() {
     );
     expect(find.text('A day by the sea'), findsOneWidget);
 
+    await tester.tap(find.text('Share'));
     await tester.tap(find.text('Edit'));
-    await tester.tap(find.text('Write again'));
-    await tester.tap(find.text('Delete'));
-    expect(taps, ['edit', 'write again', 'delete']);
+    for (final action in ['Write again', 'Delete']) {
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+    expect(taps, ['share', 'edit', 'write again', 'delete']);
+  });
+
+  testWidgets("can't share a journal without events", (tester) async {
+    await show(tester, const JournalDay(content: content));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Share'), findsNothing);
   });
 
   testWidgets('offers to write only when there are events', (tester) async {
@@ -92,7 +106,7 @@ void main() {
     await show(tester, const JournalDay(content: content), isWriting: true);
     expect(find.bySemanticsLabel('Writing your journal'), findsOneWidget);
     expect(find.text('Edit'), findsNothing);
-    expect(find.text('Write again'), findsNothing);
+    expect(find.byTooltip('More'), findsNothing);
   });
 
   testWidgets('picks another day or month', (tester) async {

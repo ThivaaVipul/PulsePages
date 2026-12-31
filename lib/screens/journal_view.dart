@@ -43,11 +43,13 @@ class JournalView extends StatelessWidget {
 
   /// Gets the number of the month, from 1 to 12.
   final ValueChanged<int> onSelectMonth;
+  final bool Function(DateTime day) hasJournal;
   final VoidCallback onReload;
   final VoidCallback onWrite;
   final VoidCallback onWriteAgain;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onShare;
 
   const JournalView({
     super.key,
@@ -59,11 +61,13 @@ class JournalView extends StatelessWidget {
     this.isWriting = false,
     required this.onSelectDay,
     required this.onSelectMonth,
+    required this.hasJournal,
     required this.onReload,
     required this.onWrite,
     required this.onWriteAgain,
     required this.onEdit,
     required this.onDelete,
+    required this.onShare,
   });
 
   @override
@@ -84,6 +88,7 @@ class JournalView extends StatelessWidget {
           selectedDate: day,
           lastDay: lastDay,
           onSelected: onSelectDay,
+          hasJournal: hasJournal,
         ),
         Expanded(
           child:
@@ -117,12 +122,31 @@ class JournalView extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ComicButton.main('Edit', onPressed: onEdit),
-            ComicButton('Write again', onPressed: onWriteAgain),
-            ComicButton(
-              'Delete',
-              onPressed: onDelete,
-              textColor: AppColors.danger,
+            // The comic is made of the events.
+            if (journal!.events.isNotEmpty)
+              ComicButton.main('Share', onPressed: onShare),
+            ComicButton('Edit', onPressed: onEdit),
+            PopupMenuButton<VoidCallback>(
+              tooltip: 'More',
+              onSelected: (action) => action(),
+              itemBuilder:
+                  (context) => [
+                    PopupMenuItem(
+                      value: onWriteAgain,
+                      child: const Text('Write again'),
+                    ),
+                    PopupMenuItem(
+                      value: onDelete,
+                      child: const Text(
+                        'Delete',
+                        style: TextStyle(color: AppColors.danger),
+                      ),
+                    ),
+                  ],
+              child: const _MenuBox(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Icon(Icons.more_horiz, size: 24),
+              ),
             ),
           ],
         ),
@@ -329,13 +353,7 @@ class _MonthButton extends StatelessWidget {
                 child: Text(DateFormat('MMMM yyyy').format(month)),
               ),
           ],
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        decoration: const BoxDecoration(
-          color: AppColors.paper,
-          border: Border.fromBorderSide(inkSide),
-          boxShadow: [BoxShadow(color: AppColors.ink, offset: Offset(3, 3))],
-        ),
+      child: _MenuBox(
         padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -353,6 +371,28 @@ class _MonthButton extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Looks like a button, and opens a menu.
+class _MenuBox extends StatelessWidget {
+  final EdgeInsets padding;
+  final Widget child;
+
+  const _MenuBox({required this.padding, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      decoration: const BoxDecoration(
+        color: AppColors.paper,
+        border: Border.fromBorderSide(inkSide),
+        boxShadow: [BoxShadow(color: AppColors.ink, offset: Offset(3, 3))],
+      ),
+      padding: padding,
+      child: child,
     );
   }
 }

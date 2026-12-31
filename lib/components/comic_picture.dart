@@ -16,11 +16,15 @@ class ComicPicture extends StatelessWidget {
   /// Moves the drawing away from a sticker.
   final Alignment alignment;
 
+  /// Keeps the drawing out of the way of a text at the bottom.
+  final double bottomSpace;
+
   const ComicPicture(
     this.name, {
     super.key,
     this.index = 0,
     this.alignment = Alignment.center,
+    this.bottomSpace = 0,
   });
 
   @override
@@ -35,13 +39,16 @@ class ComicPicture extends StatelessWidget {
       child: ClipRect(
         child: CustomPaint(
           painter: _BackgroundPainter(index),
-          child: Align(
-            alignment: alignment,
-            child: FractionallySizedBox(
-              heightFactor: 0.78,
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: SvgPicture.asset(pictureAsset(name)),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottomSpace),
+            child: Align(
+              alignment: alignment,
+              child: FractionallySizedBox(
+                heightFactor: 0.78,
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: SvgPicture.asset(pictureAsset(name)),
+                ),
               ),
             ),
           ),

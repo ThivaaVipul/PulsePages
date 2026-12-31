@@ -17,6 +17,7 @@ void main() {
             selectedDate: selected,
             lastDay: lastDay,
             onSelected: onSelected ?? (_) {},
+            hasJournal: (date) => date.day == 28,
           ),
         ),
       ),
@@ -52,6 +53,16 @@ void main() {
     );
     expect(highlighted(tester), ['5']);
     expect(find.text('5').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('marks the days with a journal', (tester) async {
+    final lastDay = DateTime(2026, 12, 30);
+    await show(tester, selected: lastDay, lastDay: lastDay);
+    expect(
+      find.bySemanticsLabel('Monday, 28 December, has a journal'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Tuesday, 29 December'), findsOneWidget);
   });
 
   testWidgets('reports the tapped day', (tester) async {

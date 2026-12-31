@@ -14,7 +14,13 @@ page. It looks like a comic taped into a scrapbook.
 - **Every moment becomes a comic panel.** AI writes a caption and a sound word, and
   picks one of 164 drawings when there's no photo.
 - **One tap writes the journal.** You can edit it, let the AI write it again, or delete it.
-- **Look back.** The calendar opens the journal of any day in the last twelve months.
+- **Share a day as a comic page.** You choose what stays private, and the picture is made
+  on the phone.
+- **Look back.** The calendar marks the days with a journal, and goes back twelve months.
+
+<p align="center">
+  <img src="docs/comic.png" width="300" alt="A day as a comic page: tea, a late bus, a book and a walk by the sea">
+</p>
 
 <p align="center">
   <img src="docs/new.gif" width="150" alt="A new card lands on the Today screen, and its sound word pops up">
@@ -23,7 +29,7 @@ page. It looks like a comic taped into a scrapbook.
   <img src="docs/login.gif" width="150" alt="Comic cards fall on a pile while logging in">
 </p>
 
-<p align="center"><sub>The clips show sample data.</sub></p>
+<p align="center"><sub>The pictures show sample data.</sub></p>
 
 ## How it works
 

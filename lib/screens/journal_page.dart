@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:pulsepages/components/confirm.dart';
+import 'package:pulsepages/components/journal_text.dart';
 import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/models/day_event.dart';
 import 'package:pulsepages/screens/edit_journal_page.dart';
 import 'package:pulsepages/screens/journal_view.dart';
+import 'package:pulsepages/screens/share_page.dart';
 import 'package:pulsepages/services/day_store.dart';
+import 'package:pulsepages/services/journal_days.dart';
 import 'package:pulsepages/services/journal_writer.dart';
+import 'package:pulsepages/services/share_service.dart';
 import 'package:pulsepages/utils/journal_utils.dart';
 
 /// Loads and saves the journals. JournalView shows them.
@@ -41,6 +45,8 @@ class _JournalPageState extends State<JournalPage> {
     _day = day;
     _journal = DayStore.journal(day).snapshots();
     _events = DayStore.events(day).orderBy('timestamp').snapshots();
+    final now = DateTime.now();
+    JournalDays.load(calendarDays(lastCalendarDay(_month ?? now, now)));
   }
 
   Future<void> _write({bool replace = false}) async {
@@ -59,11 +65,12 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   Future<void> _delete() async {
-    final journal = DayStore.journal(_day);
+    final day = _day;
     if (!await confirmDelete(context, 'Delete this journal?')) return;
 
     try {
-      await journal.delete();
+      await DayStore.journal(day).delete();
+      JournalDays.set(day, hasJournal: false);
       if (mounted) showMessage(context, 'Journal deleted');
     } catch (e) {
       debugPrint('Deleting the journal failed: $e');
@@ -100,6 +107,24 @@ class _JournalPageState extends State<JournalPage> {
     );
   }
 
+  void _share(String content, List<DayEvent> events) {
+    final day = _day;
+    final name = 'pulse-pages-${DayStore.keyOf(day)}';
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (context) => SharePage(
+              day: day,
+              title: splitJournal(content).title,
+              events: events,
+              onShare: (pages) => ShareService.share(pages, name),
+              onSave: (pages) => ShareService.save(pages, name),
+            ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -116,25 +141,30 @@ class _JournalPageState extends State<JournalPage> {
               final hasError = journal.hasError || events.hasError;
               final content = journal.data?.data()?['content'] as String?;
 
-              return ValueListenableBuilder(
-                valueListenable: JournalWriter.writing,
+              final dayEvents = [
+                if (!isLoading && !hasError)
+                  for (final event in events.data!.docs)
+                    DayEvent.fromMap(event.id, event.data()),
+              ];
+
+              return ListenableBuilder(
+                listenable: Listenable.merge([
+                  JournalWriter.writing,
+                  JournalDays.written,
+                ]),
                 builder:
-                    (context, writing, _) => JournalView(
+                    (context, _) => JournalView(
                       today: now,
                       day: _day,
                       lastDay: lastCalendarDay(_month ?? now, now),
                       journal:
                           isLoading || hasError
                               ? null
-                              : JournalDay(
-                                content: content,
-                                events: [
-                                  for (final event in events.data!.docs)
-                                    DayEvent.fromMap(event.id, event.data()),
-                                ],
-                              ),
+                              : JournalDay(content: content, events: dayEvents),
                       hasError: hasError && !isLoading,
-                      isWriting: writing.contains(DayStore.keyOf(_day)),
+                      isWriting: JournalWriter.writing.value.contains(
+                        DayStore.keyOf(_day),
+                      ),
                       onSelectDay: (day) => setState(() => _showDay(day)),
                       onSelectMonth: (month) {
                         final day = dateForMonth(_day, month, now);
@@ -143,11 +173,13 @@ class _JournalPageState extends State<JournalPage> {
                           _showDay(day);
                         });
                       },
+                      hasJournal: JournalDays.has,
                       onReload: () => setState(() => _showDay(_day)),
                       onWrite: _write,
                       onWriteAgain: _writeAgain,
                       onEdit: () => _edit(content!),
                       onDelete: _delete,
+                      onShare: () => _share(content!, dayEvents),
                     ),
               );
             },

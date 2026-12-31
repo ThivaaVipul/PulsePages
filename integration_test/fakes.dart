@@ -8,6 +8,7 @@ import 'package:google_sign_in_platform_interface/google_sign_in_platform_interf
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
 import 'package:pulsepages/services/backend_service.dart';
+import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 /// Stands in for the backend, Cloudinary and OpenStreetMap.
 ///
@@ -201,6 +202,17 @@ class FakePermissions extends PermissionHandlerPlatform {
     List<Permission> permissions,
   ) async {
     return {for (final p in permissions) p: PermissionStatus.granted};
+  }
+}
+
+/// Remembers what was shared, because a test can't use Android's share menu.
+class FakeShare extends SharePlatform {
+  final List<ShareParams> shared = [];
+
+  @override
+  Future<ShareResult> share(ShareParams params) async {
+    shared.add(params);
+    return const ShareResult('', ShareResultStatus.success);
   }
 }
 

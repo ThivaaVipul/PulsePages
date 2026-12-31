@@ -9,11 +9,15 @@ class CalendarBar extends StatefulWidget {
   final DateTime lastDay;
   final ValueChanged<DateTime> onSelected;
 
+  /// Days with a journal get a piece of tape.
+  final bool Function(DateTime day) hasJournal;
+
   const CalendarBar({
     super.key,
     required this.selectedDate,
     required this.lastDay,
     required this.onSelected,
+    required this.hasJournal,
   });
 
   @override
@@ -59,6 +63,7 @@ class _CalendarBarState extends State<CalendarBar> {
 
   Widget _buildDay(DateTime date) {
     final isSelected = DateUtils.isSameDay(date, widget.selectedDate);
+    final hasJournal = widget.hasJournal(date);
     final style = TextStyle(
       fontSize: 14,
       height: 1.2,
@@ -70,7 +75,9 @@ class _CalendarBarState extends State<CalendarBar> {
       key: isSelected ? _selectedKey : null,
       button: true,
       selected: isSelected,
-      label: DateFormat('EEEE, d MMMM').format(date),
+      label:
+          DateFormat('EEEE, d MMMM').format(date) +
+          (hasJournal ? ', has a journal' : ''),
       excludeSemantics: true,
       onTap: () => widget.onSelected(date),
       child: InkWell(
@@ -92,6 +99,18 @@ class _CalendarBarState extends State<CalendarBar> {
             children: [
               Text(DateFormat('EEE').format(date), style: style),
               Text('${date.day}', style: style.copyWith(fontSize: 20)),
+              Transform.rotate(
+                angle: -0.08,
+                child: Container(
+                  width: 22,
+                  height: 5,
+                  // Days without one keep the same height.
+                  color:
+                      hasJournal
+                          ? (isSelected ? AppColors.ink : AppColors.yellow)
+                          : null,
+                ),
+              ),
             ],
           ),
         ),
