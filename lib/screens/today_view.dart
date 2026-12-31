@@ -8,6 +8,7 @@ import 'package:pulsepages/components/event_composer.dart';
 import 'package:pulsepages/components/event_print.dart';
 import 'package:pulsepages/components/landing.dart';
 import 'package:pulsepages/components/opening_scene.dart';
+import 'package:pulsepages/components/question_note.dart';
 import 'package:pulsepages/components/screen_header.dart';
 import 'package:pulsepages/models/day_event.dart';
 
@@ -24,6 +25,9 @@ class TodayView extends StatelessWidget {
   final Future<bool> Function(NewEvent event) onAdd;
   final ValueChanged<DayEvent> onOpen;
   final ValueChanged<DayEvent> onRetryCaption;
+
+  /// Gets an empty text when the question was skipped.
+  final void Function(DayEvent event, String answer) onAnswer;
   final VoidCallback onWriteJournal;
 
   const TodayView({
@@ -35,6 +39,7 @@ class TodayView extends StatelessWidget {
     required this.onAdd,
     required this.onOpen,
     required this.onRetryCaption,
+    required this.onAnswer,
     required this.onWriteJournal,
   });
 
@@ -85,7 +90,19 @@ class TodayView extends StatelessWidget {
         text: 'Add one thing that happened.',
       );
     }
+    // Only about the newest event, so there's never more than one. The others
+    // can still be answered on their own page.
+    final newest = events.last;
     return _DayPile(
+      question:
+          newest.hasOpenQuestion && !writingCaptions.contains(newest.id)
+              ? QuestionNote(
+                key: ValueKey('question ${newest.id}'),
+                question: newest.question!,
+                answers: newest.answers,
+                onAnswer: (answer) => onAnswer(newest, answer),
+              )
+              : null,
       prints: [
         for (final (index, event) in events.indexed)
           EventPrint(
@@ -104,8 +121,9 @@ class TodayView extends StatelessWidget {
 /// The prints of the day in two columns, with the newest one below them.
 class _DayPile extends StatefulWidget {
   final List<EventPrint> prints;
+  final Widget? question;
 
-  const _DayPile({required this.prints});
+  const _DayPile({required this.prints, this.question});
 
   @override
   State<_DayPile> createState() => _DayPileState();
@@ -191,6 +209,14 @@ class _DayPileState extends State<_DayPile> {
                       child: children.last,
                     ),
                   ),
+                  if (widget.question case final question?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 30),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 340),
+                        child: Landing(key: question.key, child: question),
+                      ),
+                    ),
                 ],
               ),
             ),

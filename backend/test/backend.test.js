@@ -162,6 +162,60 @@ test('writes a caption from a small version of the photo', async () => {
   assert.equal((await call('/caption', { description: 'Lunch', imageUrl: photo('bob/1') })).status, 403);
 });
 
+test('asks a question only when the app can show it', async () => {
+  const reply = 'Photo: a toy astronaut\nCaption: A tiny astronaut waves\nSound: Squeak\nPicture: robot\nQuestion: Whose toys are these?\nAnswers: They\'re mine | A friend\'s | They\'re mine | From the office.';
+  const panel = { photo: null, caption: 'A tiny astronaut waves', sound: 'Squeak', picture: 'robot' };
+  aiReplies = [reply, reply];
+  assert.deepEqual((await call('/caption', { description: 'Toys' })).body, panel);
+  assert.deepEqual((await call('/caption', { description: 'Toys', canAsk: true, asked: ['Who was there?'] })).body, {
+    ...panel,
+    question: 'Whose toys are these?',
+    answers: ['They\'re mine', 'A friend\'s', 'From the office'],
+  });
+  const [without, asking] = requests.map((request) => JSON.parse(request.body).messages);
+  assert.doesNotMatch(without[0].content, /[Qq]uestion/);
+  assert.match(without[0].content, /exactly four lines/);
+  assert.match(asking[0].content, /Rules for the question/);
+  assert.match(asking[1].content, /already got today: Who was there\?/);
+});
+
+test('leaves out questions that aren\'t good', async () => {
+  for (const [lines, expected] of [
+    ['Question: none\nAnswers: none', { question: null, answers: [] }],
+    ['Question: Tell me about it\nAnswers: Good | Bad', { question: null, answers: [] }],
+    [`Question: ${'Why '.repeat(30)}?\nAnswers: Good | Bad`, { question: null, answers: [] }],
+    ['Question: Who was there?\nAnswers: Friends | Family', { question: null, answers: [] }],
+    ['Question: How did it go?\nAnswers: Well', { question: 'How did it go?', answers: [] }],
+    ['', { question: null, answers: [] }],
+  ]) {
+    aiReplies = [`Caption: Out by the sea\nSound: Whoosh\nPicture: sea\n${lines}`];
+    const { question, answers, caption } = (await call('/caption', { description: 'Walk', canAsk: true, asked: ['Who was there?'] })).body;
+    assert.deepEqual({ question, answers }, expected, lines);
+    assert.equal(caption, 'Out by the sea');
+  }
+});
+
+test('uses the answer of the user, and doesn\'t ask again', async () => {
+  aiReplies = ['Caption: My astronaut guards the desk\nSound: Squeak\nPicture: robot'];
+  const { body } = await call('/caption', { description: 'Toys', question: 'Whose toys are these?', answer: 'They\'re mine', canAsk: true });
+  assert.deepEqual(Object.keys(body), ['photo', 'caption', 'sound', 'picture'].filter((key) => key in body));
+  const [rules, event] = JSON.parse(requests[0].body).messages;
+  assert.match(event.content, /Question: Whose toys are these\?\nAnswer: They're mine/);
+  assert.match(rules.content, /exactly four lines/);
+
+  aiReplies = ['Toys\n\n[1] I looked at my toys.'];
+  await call('/journal', { events: [{ description: 'Toys', question: 'Whose toys are these?', answer: 'They\'re mine' }, { description: 'Tea', question: 'Who was there?', answer: '' }] });
+  const { content } = JSON.parse(requests[1].body).messages[1];
+  assert.match(content, /Event 1: Toys\nQuestion: Whose toys are these\?\nAnswer: They're mine\n\nEvent 2: Tea$/);
+});
+
+test('says which events a paragraph is about', async () => {
+  aiReplies = ['[1] The desk\n\n[1] I had tea.\n\n[2, 3, 9, 2] Then toys.\n\nThe end.\n\n[]\n\n**[4]** Home.'];
+  const { body } = await call('/journal', { events: Array(4).fill({ description: 'x' }) });
+  assert.deepEqual(body.paragraphs, [[1], [2, 3], [], [4]]);
+  assert.deepEqual(JSON.parse(body.journal).map((part) => part.insert), ['The desk', '\n', 'I had tea.\n', 'Then toys.\n', 'The end.\n', 'Home.\n']);
+});
+
 test('writes a caption without a photo', async () => {
   aiReplies = ['Out by the sea.', 'Out by the sea.'];
   await call('/caption', { description: 'Walk', placeName: 'Galle' });

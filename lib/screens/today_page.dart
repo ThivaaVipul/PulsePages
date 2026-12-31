@@ -100,6 +100,28 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     return true;
   }
 
+  void _answer(QueryDocumentSnapshot<Map<String, dynamic>> doc, String answer) {
+    // Shown at once and synced later, like a new event.
+    unawaited(
+      doc.reference.update({'answer': answer}).catchError((Object e) {
+        debugPrint('Saving the answer failed: $e');
+        _showMessage("Couldn't save your answer.");
+      }),
+    );
+    if (answer.isEmpty) return;
+    final event = DayEvent.fromMap(doc.id, doc.data());
+    unawaited(
+      CaptionWriter.write(
+        doc.reference,
+        description: event.description,
+        placeName: event.placeName,
+        imageUrl: event.imageUrl,
+        question: event.question,
+        answer: answer,
+      ),
+    );
+  }
+
   void _showMessage(String message) {
     if (mounted) showMessage(context, message);
   }
@@ -146,6 +168,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
                       placeName: event.placeName,
                       imageUrl: event.imageUrl,
                     ),
+                onAnswer: (event, answer) => _answer(docOf(event), answer),
                 onWriteJournal: widget.onWriteJournal,
               ),
         );

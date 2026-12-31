@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:pulsepages/components/notebook.dart';
@@ -36,6 +37,39 @@ quill.Document openJournal(String content) =>
     title: title,
     text: rest.isEmpty ? quill.Document() : quill.Document.fromDelta(rest),
   );
+}
+
+/// A part of a journal, with the ids of the events it's about.
+typedef JournalPart = ({List<String> events, quill.Document text});
+
+/// Splits a journal where its events change, see [markEvents]. Text without a
+/// mark, like what the user added, stays with the part before it.
+List<JournalPart> journalParts(quill.Document text) {
+  final delta = text.toDelta();
+  final starts = <int>[];
+  final events = <List<String>>[];
+  for (final node in text.root.children) {
+    // Items of a list are lines inside a block.
+    final line = node is quill.Block ? node.children.first : node;
+    final mark = line.style.attributes[eventMark]?.value;
+    final ids = mark is String ? mark.split(',') : const <String>[];
+    if (starts.isEmpty || (ids.isNotEmpty && !listEquals(ids, events.last))) {
+      starts.add(node.offset);
+      events.add(ids);
+    }
+  }
+  return [
+    for (final (index, start) in starts.indexed)
+      (
+        events: events[index],
+        text: quill.Document.fromDelta(
+          delta.slice(
+            start,
+            index + 1 < starts.length ? starts[index + 1] : null,
+          ),
+        ),
+      ),
+  ];
 }
 
 /// The text of a journal, for reading.

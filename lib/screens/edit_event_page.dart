@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:photo_view/photo_view.dart';
@@ -11,11 +13,12 @@ import 'package:pulsepages/components/print_card.dart';
 import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/models/day_event.dart';
 import 'package:pulsepages/services/backend_service.dart';
+import 'package:pulsepages/services/caption_writer.dart';
 import 'package:pulsepages/theme.dart';
 
 class EditEventPage extends StatefulWidget {
   final Map<String, dynamic> eventData;
-  final DocumentReference eventRef;
+  final DocumentReference<Map<String, dynamic>> eventRef;
 
   const EditEventPage({
     super.key,
@@ -31,6 +34,7 @@ class EditEventPage extends StatefulWidget {
 class _EditEventPageState extends State<EditEventPage> {
   late TextEditingController _descriptionController;
   late TextEditingController _captionController;
+  late TextEditingController _answerController;
   late TextEditingController _placeNameController;
   late TextEditingController _placeAddressController;
 
@@ -46,6 +50,7 @@ class _EditEventPageState extends State<EditEventPage> {
     _captionController = TextEditingController(
       text: widget.eventData['caption'],
     );
+    _answerController = TextEditingController(text: widget.eventData['answer']);
     _placeNameController = TextEditingController(
       text: widget.eventData['placeName'] ?? '',
     );
@@ -73,7 +78,10 @@ class _EditEventPageState extends State<EditEventPage> {
     message: 'Event saved',
     problem: "Couldn't save. Try again.",
     () async {
-      final String? oldImageUrl = widget.eventData['imageUrl'];
+      final data = widget.eventData;
+      final String? oldImageUrl = data['imageUrl'];
+      final answer = _answerController.text.trim();
+      final hasNewAnswer = answer != (data['answer'] ?? '');
       String? imageUrl = oldImageUrl;
 
       if (_newImage != null) {
@@ -92,9 +100,25 @@ class _EditEventPageState extends State<EditEventPage> {
         'placeName': _placeNameController.text,
         'placeAddress': _placeAddressController.text,
         'imageUrl': imageUrl,
-        // It said what the old photo shows.
-        if (_newImage != null) 'photo': null,
+        if (hasNewAnswer) 'answer': answer,
+        // It said what the old photo shows. The question was about it too.
+        if (_newImage != null) ...{
+          'photo': null,
+          if (answer.isEmpty) 'question': null,
+        },
       });
+      if (hasNewAnswer && answer.isNotEmpty) {
+        unawaited(
+          CaptionWriter.write(
+            widget.eventRef,
+            description: _descriptionController.text,
+            placeName: _placeNameController.text,
+            imageUrl: imageUrl,
+            question: data['question'],
+            answer: answer,
+          ),
+        );
+      }
 
       // Only remove the old image once the event points to the new one.
       if (_newImage != null && oldImageUrl != null) {
@@ -189,6 +213,8 @@ class _EditEventPageState extends State<EditEventPage> {
               children: [
                 _buildPhoto(),
                 _buildField('What happened', _descriptionController),
+                if (widget.eventData['question'] case final String question)
+                  _buildField(question, _answerController),
                 _buildField('Caption', _captionController),
                 _buildField('Place', _placeNameController),
                 _buildField('Address', _placeAddressController),

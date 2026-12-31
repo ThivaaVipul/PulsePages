@@ -1,7 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:pulsepages/components/calendar_bar.dart';
 import 'package:pulsepages/components/comic_button.dart';
 import 'package:pulsepages/components/desk_note.dart';
@@ -219,22 +220,54 @@ class _JournalPage extends StatefulWidget {
 }
 
 class _JournalPageState extends State<_JournalPage> {
-  late var _journal = splitJournal(widget.content);
+  late String? _title;
+  late List<JournalPart> _parts;
+
+  @override
+  void initState() {
+    super.initState();
+    _open();
+  }
 
   @override
   void didUpdateWidget(_JournalPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.content != widget.content) {
-      _journal = splitJournal(widget.content);
-    }
+    if (oldWidget.content != widget.content) _open();
+  }
+
+  void _open() {
+    final (:title, :text) = splitJournal(widget.content);
+    _title = title;
+    _parts = journalParts(text);
   }
 
   @override
   Widget build(BuildContext context) {
-    final (:title, :text) = _journal;
+    final title = _title;
     final events = widget.events;
-    // The first picture goes next to the title, the others below the text.
-    final hasFirst = title != null && events.isNotEmpty;
+    // Every picture is on the page once, at the first text about it.
+    final left = {for (final (index, event) in events.indexed) event.id: index};
+    // Journals from before the marks have a picture next to the title instead.
+    final hasMarks = _parts.any((part) => part.events.isNotEmpty);
+    final first =
+        !hasMarks && title != null && events.isNotEmpty
+            ? left.remove(events.first.id)
+            : null;
+    var isRight = true;
+    final parts = <Widget>[];
+    for (final part in _parts) {
+      final pictures = [...part.events.map(left.remove).nonNulls];
+      final drawings = [
+        for (final index in pictures)
+          if (events[index].imageUrl == null) index,
+      ];
+      parts.addAll([
+        for (final index in pictures)
+          if (events[index].imageUrl != null) _buildPhoto(index),
+        _buildText(part.text, drawings, isRight: isRight),
+      ]);
+      if (drawings.isNotEmpty) isRight = !isRight;
+    }
 
     return Notebook(
       footer: widget.footer,
@@ -254,19 +287,17 @@ class _JournalPageState extends State<_JournalPage> {
                     ),
                   ),
                 ),
-                if (hasFirst)
+                if (first != null)
                   Padding(
                     padding: const EdgeInsets.only(left: 6, top: 10),
-                    child: _buildPrint(0, width: 96),
+                    child: _buildPrint(first, width: 96),
                   ),
               ],
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: JournalText(document: text),
-        ),
-        if (events.length > (hasFirst ? 1 : 0))
+        ...parts,
+        // What the text isn't about, and all of them in older journals.
+        if (left.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
             child: Wrap(
@@ -274,8 +305,7 @@ class _JournalPageState extends State<_JournalPage> {
               spacing: 16,
               runSpacing: 26,
               children: [
-                for (var i = hasFirst ? 1 : 0; i < events.length; i++)
-                  _buildPrint(i, width: 136),
+                for (final index in left.values) _buildPrint(index, width: 136),
               ],
             ),
           ),
@@ -283,48 +313,135 @@ class _JournalPageState extends State<_JournalPage> {
     );
   }
 
-  Widget _buildPrint(int index, {required double width}) {
+  /// A photo above the text about it, as wide as the page.
+  Widget _buildPhoto(int index) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 26, 22, 14),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: _buildPrint(index, aspectRatio: 1.6, hasTime: true),
+        ),
+      ),
+    );
+  }
+
+  /// Some text, with the drawings about it on one side.
+  Widget _buildText(
+    quill.Document text,
+    List<int> drawings, {
+    required bool isRight,
+  }) {
+    final child = JournalText(document: text);
+    const padding = EdgeInsets.symmetric(horizontal: 20);
+    if (drawings.isEmpty) return Padding(padding: padding, child: child);
+
+    final line = Notebook.lineOf(context);
+    final prints = Padding(
+      padding: const EdgeInsets.only(top: 24, bottom: 14),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 24,
+        runSpacing: 26,
+        children: [
+          for (final index in drawings) _buildPrint(index, width: 126),
+        ],
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, page) {
+        // Large text needs the whole page, and a pile of drawings would be much
+        // higher than the text.
+        if (drawings.length > 1 || page.maxWidth < line * 9.5) {
+          return Padding(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [Center(child: prints), child],
+            ),
+          );
+        }
+        return Padding(
+          padding: padding,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            textDirection: isRight ? TextDirection.ltr : TextDirection.rtl,
+            children: [
+              Expanded(
+                child: Padding(
+                  // Stays on the lines.
+                  padding: EdgeInsets.only(top: line),
+                  child: Directionality(
+                    textDirection: Directionality.of(context),
+                    child: child,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 18),
+              SizedBox(width: 126, child: prints),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPrint(
+    int index, {
+    double? width,
+    double aspectRatio = 1.05,
+    bool hasTime = false,
+  }) {
     final event = widget.events[index];
     final photos = [...widget.events.map((e) => e.imageUrl).nonNulls];
     final url = event.imageUrl;
+    final tilt = width == null ? 1.6 : 4.5;
 
     return SizedBox(
       width: width,
       child: Landing(
+        key: ValueKey(event.id),
         // After the page.
         delay: Duration(milliseconds: 370 + min(index, 5) * 90),
+        lift: width == null ? 0.25 : 0.45,
         child: PrintCard(
-          tilt: index.isEven ? 5 : -4,
+          tilt: index.isEven ? tilt : -tilt,
           hasTape: true,
           padding: const EdgeInsets.all(6),
-          child: Semantics(
-            image: true,
-            button: url != null,
-            label: event.description,
-            child: GestureDetector(
-              onTap:
-                  url == null
-                      ? null
-                      : () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (context) => PhotoPage(
-                                urls: photos,
-                                first: photos.indexOf(url),
-                              ),
-                        ),
-                      ),
-              child: AspectRatio(
-                aspectRatio: 1.05,
-                child: EventPicture(event: event, index: index),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Semantics(
+                image: true,
+                button: url != null,
+                label: event.description,
+                child: GestureDetector(
+                  onTap: url == null ? null : () => _openPhoto(photos, url),
+                  child: AspectRatio(
+                    aspectRatio: aspectRatio,
+                    child: EventPicture(event: event, index: index),
+                  ),
+                ),
               ),
-            ),
+              if (hasTime)
+                Positioned(
+                  right: -12,
+                  bottom: -12,
+                  child: IgnorePointer(child: ComicTag(eventTime(event.time))),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  void _openPhoto(List<String> photos, String url) => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => PhotoPage(urls: photos, first: photos.indexOf(url)),
+    ),
+  );
 }
 
 /// Shows the month and lets the user pick one of the last twelve.

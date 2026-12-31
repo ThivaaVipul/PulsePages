@@ -13,7 +13,10 @@ page. It looks like a comic taped into a scrapbook.
 - **Add a moment in seconds.** Type what happened, with a photo or a place if you like.
 - **Every moment becomes a comic panel.** AI writes a caption and a sound word, and
   picks one of 164 drawings when there's no photo.
-- **One tap writes the journal.** You can edit it, let the AI write it again, or delete it.
+- **It asks when it can't know.** AI sees toys in a photo, but not whose they are. So it
+  asks one short question, and the answer goes into the caption and the journal.
+- **One tap writes the journal.** Every picture is next to the text about it. You can edit it,
+  let the AI write it again, or delete it.
 - **Share a day as a comic page or a video.** Tap a panel to change its words, bubble,
   sound, drawing or effect, or leave it out. Photos are turned into comic drawings, and
   everything is made on the phone.
@@ -59,8 +62,8 @@ flowchart LR
 - **The keys stay on the backend.** It checks the login of every request, limits how many
   someone can send, and only lets people upload and delete their own photos.
 - **Your diary is yours.** The Firestore rules only let you read your own events and journals.
-- **The journal sticks to the facts.** It's written from what you typed and what's in your
-  photos, not from the AI's own captions.
+- **The journal sticks to the facts.** It's written from what you typed or answered and
+  what's in your photos, not from the AI's own captions.
 - **No waiting for AI.** An event is saved right away and gets its caption later. If one AI
   model is too slow, another one takes over.
 
@@ -71,7 +74,7 @@ GitHub Actions runs these for every pull request:
 - unit and widget tests, also with large text on a small screen
 - backend tests
 - the whole app on an Android emulator, with the Firebase emulators: log in, add events,
-  write a journal, edit it and delete it
+  answer a question, write a journal, edit it and delete it
 
 Another workflow builds the signed APK.
 

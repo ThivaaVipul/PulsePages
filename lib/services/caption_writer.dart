@@ -9,6 +9,9 @@ import 'package:pulsepages/services/backend_service.dart';
 /// This isn't part of the Today screen, because writing goes on when the user
 /// opens another tab.
 class CaptionWriter {
+  /// Someone who skips this many questions gets no more on that day.
+  static const _maxSkipped = 2;
+
   /// The ids of the events whose caption is being written.
   static final ValueNotifier<Set<String>> writing = ValueNotifier(const {});
 
@@ -17,12 +20,15 @@ class CaptionWriter {
     required String description,
     String? placeName,
     String? imageUrl,
+    String? question,
+    String? answer,
   }) async {
     if (writing.value.contains(event.id)) return;
     writing.value = {...writing.value, event.id};
 
     try {
       final today = await _others(event);
+      final skipped = today.where((other) => other.answer?.isEmpty ?? false);
       final caption = await BackendService.generateCaption(
         description: description,
         placeName: placeName,
@@ -33,10 +39,20 @@ class CaptionWriter {
             if (other.imageUrl == null) pictureFor(other),
         ],
         usedSounds: [...today.map((other) => other.sound).nonNulls],
+        canAsk: answer == null && skipped.length < _maxSkipped,
+        asked: [...today.map((other) => other.question).nonNulls],
+        question: question,
+        answer: answer,
       );
       // The event can be deleted or get its own caption in the meantime.
       final current = await event.get();
-      if (current.exists && current.data()?['caption'] == null) {
+      final data = current.data();
+      if (data == null) return;
+      // An answer makes the AI's caption better, but not the user's own one.
+      final isOpen =
+          data['caption'] == null ||
+          (answer != null && data['isOwnCaption'] != true);
+      if (isOpen) {
         await event.update(caption);
       }
     } catch (e) {
