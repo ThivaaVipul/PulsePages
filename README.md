@@ -4,6 +4,10 @@ A diary for people who don't like writing long texts. You add small moments duri
 the day, like "Bus was late again", and in the evening AI turns them into a journal
 page. It looks like a comic taped into a scrapbook.
 
+**[Download the app](https://github.com/ThivaaVipul/PulsePages/releases/latest)** for
+Android 7 or newer. It's a portfolio project and your entries are saved in my Firebase
+project, so try it with small everyday things, not with secrets.
+
 <p align="center">
   <img src="docs/demo.gif" width="280" alt="A pencil writes the journal of the day, then every picture is taped in next to the text about it">
   <img src="docs/ask.gif" width="280" alt="After a walk by the sea is added, a yellow note asks who was there. The answer, my sister, goes into the caption">
