@@ -72,10 +72,7 @@ final appTheme = ThemeData(
     selectionHandleColor: AppColors.red,
   ),
   inputDecorationTheme: const InputDecorationTheme(
-    labelStyle: TextStyle(
-      fontWeight: FontWeight.w700,
-      color: AppColors.muted,
-    ),
+    labelStyle: TextStyle(fontWeight: FontWeight.w700, color: AppColors.muted),
     floatingLabelStyle: TextStyle(
       fontWeight: FontWeight.w700,
       color: AppColors.ink,
@@ -108,18 +105,6 @@ final appTheme = ThemeData(
   popupMenuTheme: const PopupMenuThemeData(
     color: AppColors.paper,
     shape: RoundedRectangleBorder(side: inkSide),
-  ),
-  // Like the box of a comic where the narrator talks.
-  snackBarTheme: const SnackBarThemeData(
-    behavior: SnackBarBehavior.floating,
-    backgroundColor: AppColors.yellow,
-    shape: RoundedRectangleBorder(side: inkSide),
-    contentTextStyle: TextStyle(
-      fontFamily: 'Comic Neue',
-      fontSize: 16,
-      fontWeight: FontWeight.w700,
-      color: AppColors.ink,
-    ),
   ),
 );
 

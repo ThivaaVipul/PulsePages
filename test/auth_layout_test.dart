@@ -25,11 +25,7 @@ void main() {
           children: [
             for (final label in ['Name', 'Email', 'Password', 'Password again'])
               AuthField(controller: controller, label: label),
-            AuthButton(
-              label: 'Sign up',
-              isLoading: false,
-              onPressed: () => isSent = true,
-            ),
+            AuthButton(label: 'Sign up', onPressed: () => isSent = true),
             GoogleButton(onPressed: () {}),
           ],
         ),
@@ -38,5 +34,21 @@ void main() {
     await tester.ensureVisible(find.text('Sign up'));
     await tester.tap(find.text('Sign up'));
     expect(isSent, isTrue);
+  });
+
+  testWidgets('shows what it is doing instead of the form', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme,
+        home: const AuthLayout(
+          title: 'Pulse Pages',
+          progress: 'Logging you in…',
+          children: [Text('The form')],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Logging you in…'), findsOneWidget);
+    expect(find.text('The form'), findsNothing);
   });
 }

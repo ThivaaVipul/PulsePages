@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/components/event_composer.dart';
 import 'package:pulsepages/services/place_service.dart';
 
@@ -12,6 +13,7 @@ void main() {
     Future<Place> Function()? onFindPlace,
   }) => tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MessageHost(child: child!),
       home: Scaffold(
         body: EventComposer(
           onAdd: onAdd,

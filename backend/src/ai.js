@@ -6,38 +6,46 @@ const API_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/co
 
 // One per attempt. The last one is a backup in case the first model is gone.
 const CAPTION_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-// Writes better but slower, which is fine for one page a day.
+// The first one writes better. When it's too slow, the fast one takes over.
 const JOURNAL_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const ATTEMPT_TIME = 12_000;
 const MAX_EVENTS = 50;
 
-const CAPTION_RULES = `You turn moments of a private diary into comic panels. The user says what happened, and you answer with exactly three lines:
+// They get their own list, without the pictures of the day so far.
+const captionRules = (pictures) => `You turn moments of a private diary into comic panels. The user says what happened, and you answer with exactly three lines:
 
-Caption: one sentence under the panel
+Caption: the narrator's line under the panel
 Sound: one sound word, like in a comic
 Picture: the name of the drawing that fits best
 
 Rules for the caption:
-- At most 12 words. Shorter is better.
-- Sound like the user talking to themselves. Plain, everyday words.
-- Don't repeat what they wrote. With a photo, pick one small thing you can see in it.
-- Only use what you are given. Never make up feelings, people, weather, sounds or reasons.
+- Say what the user said, in at most 8 words, like the title of a comic episode.
+- Every fact must come from the user or be clearly visible in the photo. Never add a task, problem, plan, reason, feeling, person, time or weather. If you add anything, the diary is wrong.
+- Something the user is still doing isn't finished.
 - No emoji, hashtags, quotation marks or exclamation marks.
 - Write in the language of the user's text.
 
-Rules for the sound:
-- One word of 3 to 8 letters from A to Z, no punctuation. For example: tea is Slurp, a walk by the sea is Whoosh, a fixed bug is Splat, typing is Clack.
-- It has to fit what happened. For something sad or serious, use a quiet one like Sigh or Hush.
+Examples:
+- "Building the shop app" - good: "The shop app, under construction". Bad: "I need to fix this button", because nobody spoke about a button.
+- "Got to the office and opened my laptop" - good: "Office mode, switched on". Bad: "The office is quiet this morning", because nobody said it was quiet.
+- "Bus was late again" - good: "The late bus strikes again". Bad: "Missed my meeting because of the bus".
 
-Choose the picture from: ${PICTURES.join(', ')}`;
+Rules for the sound:
+- One word of 3 to 8 letters from A to Z, no punctuation. For example: tea is Slurp, a walk by the sea is Whoosh, a fixed bug is Splat, building is Bang.
+- It has to fit what happened. For something sad or serious, use a quiet one like Sigh or Hush.
+- Don't use a sound that the user already has today.
+
+Choose the picture from: ${pictures.join(', ')}`;
 
 const JOURNAL_RULES = `You write the diary page of the user's day, as the user, from the events they saved.
 
 Rules:
-- The first line is a title of at most 5 words, about something specific that happened.
-- Then 1 to 3 short paragraphs. About 20 words for each event, and never more than 120 words in total.
+- Every fact must come from the events. Never add a task, problem, plan, reason, feeling, person, talk, detail or weather. If you add anything, the diary is wrong. A short true page is better than a long one.
+- The first line is a title of at most 5 words, about something in the events.
+- Then 1 to 3 short paragraphs, with about one sentence for each event and never more than 120 words in total.
 - Follow the order of the events. Say "in the morning" or "around noon", not exact times.
-- Short sentences and plain, everyday words, like a real person's diary.
-- Only use what you are given. Never make up feelings, people, weather, talks or reasons. When there is little to say, write less.
+- Write in the past tense. Something the user is still doing isn't finished: "Building the shop app" is "I worked on the shop app", not "I built the shop app".
+- Short sentences and plain, everyday words, like a real person's diary. You may join events with words like "then" and "after that".
 - Don't start with "Today", and don't end with a lesson, a summary or thanks for the day.
 - No emoji, lists, headings, links or Markdown.
 - Write in the language the user writes in.
@@ -49,7 +57,15 @@ export async function writeCaption(body, userId, env) {
   if (!description) throw new HttpError(400, 'A description is required');
 
   const placeName = text(body.placeName);
-  const event = `What happened: ${description}${placeName ? `\nPlace: ${placeName}` : ''}`;
+  const usedSounds = words(body.usedSounds);
+  const event = [
+    `What happened: ${description}`,
+    placeName && `Place: ${placeName}`,
+    usedSounds.length > 0 && `Sounds the user already has today: ${usedSounds.join(', ')}`,
+  ].filter(Boolean).join('\n');
+  const usedPictures = words(body.usedPictures);
+  const pictures = PICTURES.filter((picture) => !usedPictures.includes(picture));
+
   let content = event;
   if (body.imageUrl) {
     const image = await fetchSmallImage(body.imageUrl, userId, env);
@@ -58,7 +74,7 @@ export async function writeCaption(body, userId, env) {
       { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } },
     ];
   }
-  return toPanel(await askAi(CAPTION_MODELS, CAPTION_RULES, content, 1000, env));
+  return toPanel(await askAi(CAPTION_MODELS, captionRules(pictures), content, 1000, env));
 }
 
 export async function writeJournal(body, _userId, env) {
@@ -70,7 +86,9 @@ export async function writeJournal(body, _userId, env) {
       `Event ${index + 1}: ${text(event?.description)}`,
       ['Time', event?.time],
       ['Place', event?.placeName],
-      ['Caption', event?.caption],
+      // Captions from the AI are left out, because a mistake in one would become
+      // a fact in the journal. The app only sends what the user wrote themselves.
+      ['Note', event?.note],
     ]
       .map((line) => (Array.isArray(line) ? text(line[1]) && `${line[0]}: ${text(line[1])}` : line))
       .filter(Boolean)
@@ -118,6 +136,10 @@ function plain(line) {
     .trim();
 }
 
+function words(value) {
+  return Array.isArray(value) ? value.map(text).filter((word) => /^[a-z]{1,20}$/i.test(word)).slice(0, MAX_EVENTS) : [];
+}
+
 function text(value) {
   return typeof value === 'string' ? value.trim().slice(0, 2000) : '';
 }
@@ -125,33 +147,39 @@ function text(value) {
 // maxTokens also has to cover the model's thinking, which isn't in the reply.
 async function askAi(models, rules, content, maxTokens, env) {
   for (const [index, model] of models.entries()) {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.GEMINI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        reasoning_effort: 'low',
-        messages: [
-          { role: 'system', content: rules },
-          { role: 'user', content },
-        ],
-        max_tokens: maxTokens,
-      }),
-    });
-    if (response.ok) {
-      const choice = (await response.json()).choices?.[0];
-      const reply = choice?.message?.content;
-      const isComplete = choice?.finish_reason !== 'length';
-      if (isComplete && typeof reply === 'string' && reply.trim()) return reply.trim();
-      console.warn('The AI reply was empty or cut off');
-    } else {
-      console.warn('Gemini failed:', model, response.status, await response.text());
+    try {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.GEMINI_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          // Someone is waiting, and these texts don't need much thinking.
+          reasoning_effort: 'minimal',
+          messages: [
+            { role: 'system', content: rules },
+            { role: 'user', content },
+          ],
+          max_tokens: maxTokens,
+        }),
+        signal: AbortSignal.timeout(ATTEMPT_TIME),
+      });
+      if (response.ok) {
+        const choice = (await response.json()).choices?.[0];
+        const reply = choice?.message?.content;
+        const isComplete = choice?.finish_reason !== 'length';
+        if (isComplete && typeof reply === 'string' && reply.trim()) return reply.trim();
+        console.warn('The AI reply was empty or cut off');
+      } else {
+        console.warn('Gemini failed:', model, response.status, await response.text());
+      }
+    } catch (error) {
+      console.warn('Gemini did not answer in time:', model, error.name);
     }
-    // It can be busy for a moment.
-    if (index < models.length - 1) await new Promise((done) => setTimeout(done, 1500));
+    // The same model can be busy for a moment. Another one can start right away.
+    if (models[index + 1] === model) await new Promise((done) => setTimeout(done, 1500));
   }
   throw new HttpError(502, 'The AI is not available right now');
 }

@@ -6,6 +6,12 @@ import 'package:pulsepages/components/print_card.dart';
 import 'package:pulsepages/components/screen_header.dart';
 import 'package:pulsepages/components/sticker_text.dart';
 
+/// Google gives out a tiny photo, unless the address asks for a larger one.
+String? largePhoto(String? url) => url?.replaceFirst(
+  RegExp(r'(?<=googleusercontent\.com/.*)=s\d+(-c)?$'),
+  '=s600-c',
+);
+
 /// How the Profile screen looks.
 class ProfileView extends StatelessWidget {
   final String name;

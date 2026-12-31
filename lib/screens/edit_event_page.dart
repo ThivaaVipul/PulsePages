@@ -84,8 +84,11 @@ class _EditEventPageState extends State<EditEventPage> {
         'description': _descriptionController.text,
         // An AI caption can arrive while this page is open. Don't replace it
         // with the old text.
-        if (_captionController.text != (widget.eventData['caption'] ?? ''))
+        if (_captionController.text != (widget.eventData['caption'] ?? '')) ...{
           'caption': _captionController.text,
+          // The journal can use what the user wrote.
+          'isOwnCaption': true,
+        },
         'placeName': _placeNameController.text,
         'placeAddress': _placeAddressController.text,
         'imageUrl': imageUrl,

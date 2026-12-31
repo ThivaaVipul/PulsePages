@@ -50,17 +50,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   Widget build(BuildContext context) {
     return AuthLayout(
       title: 'New password',
+      progress: _isLoading ? 'Sending the link…' : null,
       children: [
         AuthField(
           controller: emailController,
           label: 'Email',
           keyboardType: TextInputType.emailAddress,
         ),
-        AuthButton(
-          label: 'Email me a link',
-          isLoading: _isLoading,
-          onPressed: _resetPassword,
-        ),
+        AuthButton(label: 'Email me a link', onPressed: _resetPassword),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Back'),

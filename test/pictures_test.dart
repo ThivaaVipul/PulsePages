@@ -29,7 +29,7 @@ void main() {
     expect(pick('Bus was late again'), 'bus');
     expect(pick('Walk', picture: 'dinosaur'), 'walk');
     // Not every word that has "tea" in it.
-    expect(pick('Met the team'), 'sun');
+    expect(pick('Saw the team'), 'sun');
   });
 
   test('falls back to the time of day', () {

@@ -13,6 +13,7 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/intl.dart';
 import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/main.dart' as app;
 import 'package:pulsepages/screens/auth/login_page.dart';
 import 'package:pulsepages/screens/edit_event_page.dart';
@@ -122,6 +123,8 @@ void main() {
       'description': 'Lunch at the beach',
       'placeName': 'Beach Road, Galle',
       'imageUrl': event['imageUrl'],
+      'usedPictures': [],
+      'usedSounds': [],
     });
 
     step('replace the photo');
@@ -179,6 +182,9 @@ void main() {
     expect(saved['placeAddress'], isNull);
     expect(services.aiRequests.last['description'], 'Evening walk');
     expect(services.aiRequests.last['placeName'], isNull);
+    // The first event has a photo, so only its sound is taken.
+    expect(services.aiRequests.last['usedPictures'], isEmpty);
+    expect(services.aiRequests.last['usedSounds'], ['Crunch']);
     expect(services.placeLookups, 1);
 
     step('try the caption again');
@@ -193,7 +199,10 @@ void main() {
     await waitFor(tester, find.text('Write again'));
     expect((await journal.get())['content'], contains('A day by the sea'));
 
-    expect(services.aiRequests.last['events'], hasLength(2));
+    final written = services.aiRequests.last['events'] as List;
+    expect(written, hasLength(2));
+    // The AI's own captions aren't facts.
+    expect('$written', isNot(contains('Fresh crab')));
 
     step('ask before replacing the journal');
     final requestsBefore = services.aiRequests.length;
@@ -339,9 +348,7 @@ Future<void> waitFor(WidgetTester tester, Finder finder) => waitUntil(
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await waitFor(tester, finder);
   // Messages from the previous step can cover buttons.
-  tester
-      .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
-      .removeCurrentSnackBar();
+  hideMessage(tester.element(find.byType(Navigator).first));
   // Let page transitions finish, so the button is where it will be tapped.
   await tester.pump(const Duration(milliseconds: 600));
   await tester.ensureVisible(finder);

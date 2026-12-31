@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:pulsepages/components/desk.dart';
+import 'package:pulsepages/components/opening_scene.dart';
+import 'package:pulsepages/components/show_message.dart';
 import 'package:pulsepages/screens/auth/login_page.dart';
 import 'package:pulsepages/screens/home_page.dart';
 import 'package:pulsepages/theme.dart';
@@ -37,6 +39,7 @@ class MyApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         FlutterQuillLocalizations.delegate,
       ],
+      builder: (context, child) => MessageHost(child: child!),
       home: AuthWrapper(),
     );
   }
@@ -62,11 +65,7 @@ class AuthWrapper extends StatelessWidget {
           return LoginPage();
         } else {
           // While checking, show a loading indicator
-          return const Desk(
-            child: Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            ),
-          );
+          return const Desk(child: OpeningScene(text: 'Opening your pages…'));
         }
       },
     );

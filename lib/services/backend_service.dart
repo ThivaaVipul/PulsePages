@@ -37,11 +37,15 @@ class BackendService {
     required String description,
     String? placeName,
     String? imageUrl,
+    List<String> usedPictures = const [],
+    List<String> usedSounds = const [],
   }) async {
     final reply = await _post('/caption', {
       'description': description,
       'placeName': placeName,
       'imageUrl': imageUrl,
+      'usedPictures': usedPictures,
+      'usedSounds': usedSounds,
     });
     return {
       'caption': reply['caption'],
@@ -59,7 +63,8 @@ class BackendService {
         for (final event in events)
           {
             'description': event['description'],
-            'caption': event['caption'],
+            // What the AI wrote itself isn't something that happened.
+            if (event['isOwnCaption'] == true) 'note': event['caption'],
             'placeName': event['placeName'],
             if (event['timestamp'] case final Timestamp timestamp)
               'time': DateFormat('HH:mm').format(timestamp.toDate()),

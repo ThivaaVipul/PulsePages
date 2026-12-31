@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pulsepages/components/comic_picture.dart';
 import 'package:pulsepages/components/desk.dart';
+import 'package:pulsepages/components/opening_scene.dart';
 import 'package:pulsepages/components/print_card.dart';
 import 'package:pulsepages/components/sticker_text.dart';
 import 'package:pulsepages/theme.dart';
@@ -8,9 +9,17 @@ import 'package:pulsepages/theme.dart';
 /// Some pictures and a title, with a form below them.
 class AuthLayout extends StatelessWidget {
   final String title;
+
+  /// Shown instead of the form while it's being sent.
+  final String? progress;
   final List<Widget> children;
 
-  const AuthLayout({super.key, required this.title, required this.children});
+  const AuthLayout({
+    super.key,
+    required this.title,
+    this.progress,
+    required this.children,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -18,32 +27,37 @@ class AuthLayout extends StatelessWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
-              child: Column(
-                children: [
-                  const _Pictures(),
-                  // Lies on top of the pictures.
-                  Transform.translate(
-                    offset: const Offset(0, -22),
-                    child: Transform.rotate(
-                      angle: -0.05,
-                      child: FittedBox(child: StickerText(title, size: 60)),
+          child:
+              progress != null
+                  ? OpeningScene(text: progress!)
+                  : Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+                      child: Column(
+                        children: [
+                          const _Pictures(),
+                          // Lies on top of the pictures.
+                          Transform.translate(
+                            offset: const Offset(0, -22),
+                            child: Transform.rotate(
+                              angle: -0.05,
+                              child: FittedBox(
+                                child: StickerText(title, size: 60),
+                              ),
+                            ),
+                          ),
+                          PrintCard(
+                            padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 12,
+                              children: children,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  PrintCard(
-                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: children,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -109,37 +123,25 @@ class AuthField extends StatelessWidget {
   }
 }
 
-/// The main button of the form. Shows progress while it works.
+/// The main button of the form.
 class AuthButton extends StatelessWidget {
   final String label;
-  final bool isLoading;
   final VoidCallback onPressed;
 
-  const AuthButton({
-    super.key,
-    required this.label,
-    required this.isLoading,
-    required this.onPressed,
-  });
+  const AuthButton({super.key, required this.label, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
     return FilledButton(
-      onPressed: isLoading ? null : onPressed,
+      onPressed: onPressed,
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-      child:
-          isLoading
-              ? const SizedBox.square(
-                dimension: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
-              : Text(label),
+      child: Text(label),
     );
   }
 }
 
 class GoogleButton extends StatelessWidget {
-  final VoidCallback? onPressed;
+  final VoidCallback onPressed;
 
   const GoogleButton({super.key, required this.onPressed});
 
